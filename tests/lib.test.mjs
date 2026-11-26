@@ -8,7 +8,7 @@ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||= 'test'
 
 const { capitalize, formatTravelMinutes, toDateInput, toTimeInput, googleMapsRouteUrl } = await import('../lib/format.js')
 const { personName, initials, teamDisplayName, comparePlayersByJersey, cleanPosition, cleanPositions, playerSportLine, translateRole } = await import('../lib/people.js')
-const { normalizeFoysFeedUrl, isAllowedFoysFeedUrl, eventTransportKey, legacyEventTransportKey } = await import('../lib/events.js')
+const { normalizeFoysFeedUrl, isAllowedFoysFeedUrl, eventTransportKey, legacyEventTransportKey, isOwnEvent } = await import('../lib/events.js')
 const { iScoreInningsOuts, battingObpForRows, battingRates, statRate, statPercent, pitchingStatsForPlayer } = await import('../lib/stats.js')
 
 test('capitalize', () => {
@@ -121,4 +121,19 @@ test('pitchingStatsForPlayer berekent ERA over 7 innings', () => {
   assert.equal(s.ip, '7.0')
   assert.equal(s.era, '2,00')
   assert.equal(s.whip, '0,86')
+})
+
+test('isOwnEvent toont alleen activiteiten van eigen teams', () => {
+  const teams = [{ id: 1, name: 'Dames Softbal 1' }]
+  // expliciet gekoppelde wedstrijd
+  assert.equal(isOwnEvent({ type: 'game', teamIds: [1] }, teams), true)
+  assert.equal(isOwnEvent({ type: 'game', teamIds: [2] }, teams), false)
+  // FOYS-wedstrijd zonder koppeling: herkenning op teamnaam
+  assert.equal(isOwnEvent({ type: 'game', teamIds: [], title: 'OG Dames Softbal 1 - Tex Town' }, teams), true)
+  assert.equal(isOwnEvent({ type: 'game', teamIds: [], title: 'OG U21 - Tex Town' }, teams), false)
+  // training van ander team niet, clubbrede training wel
+  assert.equal(isOwnEvent({ type: 'training', teamIds: [2], audienceMode: 'all' }, teams), false)
+  assert.equal(isOwnEvent({ type: 'training', teamIds: [], audienceMode: 'all' }, teams), true)
+  // persoonlijk uitgenodigd
+  assert.equal(isOwnEvent({ type: 'training', teamIds: [2], guestProfileIds: ['u1'] }, teams, 'u1'), true)
 })

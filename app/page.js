@@ -10,7 +10,7 @@ import { Stats } from '../components/stats'
 import { Team } from '../components/team'
 import { AbsenceModal, StaffInvitations } from '../components/training'
 import { Icon } from '../components/ui'
-import { eventTeamMatches, eventTransportKey, normalizeTrainingEvent } from '../lib/events'
+import { eventTeamMatches, eventTransportKey, isOwnEvent, normalizeTrainingEvent } from '../lib/events'
 import { iconNameForTab } from '../lib/format'
 import { supabase } from '../lib/supabase'
 
@@ -318,7 +318,11 @@ export default function HomePage() {
     const eventTeamIds = new Set((event.teamIds || [event.teamId]).map(Number))
     return teams.some(team => team.member_role === 'coach' && eventTeamIds.has(Number(team.id)))
   }), [trainingEvents, profile?.role, session?.user?.id, teams])
-  const allEvents = useMemo(() => [...calendarEvents, ...visibleTrainingEvents].sort((a,b) => new Date(a.start)-new Date(b.start)), [calendarEvents, visibleTrainingEvents])
+  // Persoonlijke agenda (Home + Agenda): alleen activiteiten van eigen teams.
+  // Coach/Stats/Team krijgen nog steeds de volledige lijsten en filteren zelf per team.
+  const allEvents = useMemo(() => [...calendarEvents, ...visibleTrainingEvents]
+    .filter(event => isOwnEvent(event, teams, session?.user?.id))
+    .sort((a,b) => new Date(a.start)-new Date(b.start)), [calendarEvents, visibleTrainingEvents, teams, session?.user?.id])
   const ownAttendance = useMemo(() => Object.fromEntries(attendance.filter(row => row.profile_id === session?.user?.id).map(row => [String(row.event_id), row])), [attendance, session?.user?.id])
   const ownGameAttendance = useMemo(() => Object.fromEntries(gameAttendance.filter(row => row.profile_id === session?.user?.id).map(row => [String(row.event_key), row])), [gameAttendance, session?.user?.id])
 
