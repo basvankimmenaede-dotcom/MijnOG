@@ -2942,6 +2942,11 @@ button.swing-primary { width: 100%; margin-top: 12px; border: 0; background: var
 
 
 /* v3.2.14 - Team toewijzen: one source of truth, no legacy grid collisions */
+/* De layout volgt de breedte van het beheervenster (max 485px), niet van het
+   hele scherm. Anders schuiven op tablet/laptop de keuzelijsten over de namen. */
+.club-admin-modal .team-members-admin{
+  container:team-members / inline-size;
+}
 .club-admin-modal .team-members-admin .member-list{
   display:grid;
   gap:12px;
@@ -3032,7 +3037,7 @@ button.swing-primary { width: 100%; margin-top: 12px; border: 0; background: var
   margin:0 !important;
   align-self:center !important;
 }
-@media(max-width:760px){
+@container team-members (max-width:760px){
   .club-admin-modal .team-members-admin .member-row{
     display:grid !important;
     grid-template-columns:48px minmax(0,1fr) 44px !important;
@@ -3072,7 +3077,7 @@ button.swing-primary { width: 100%; margin-top: 12px; border: 0; background: var
     grid-column:1 / -1 !important;
   }
 }
-@media(max-width:520px){
+@container team-members (max-width:520px){
   .club-admin-modal .team-members-admin .member-role-controls{
     grid-template-columns:1fr !important;
   }
