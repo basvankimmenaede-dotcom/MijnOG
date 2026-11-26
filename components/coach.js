@@ -1,0 +1,153 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { eventKeyCandidates, eventTeamMatches, eventTransportKey, eventTypeLabel, findTransportEvent, ownGameAttendanceForEvent } from '../lib/events'
+import { formatClock, formatShortDate, formatTimeRange } from '../lib/format'
+import { personName, playerSportLine } from '../lib/people'
+import { supabase } from '../lib/supabase'
+import { ActivityDetailModal } from './agenda'
+import { TrainingDetailModal } from './attendance'
+import { CoachMessageModal, CoachStatEntryModal, CoachStatsModal, FinalizeAttendanceModal, NominatePlayersModal, PlayerRequestDetailModal, PlayerRequestModal } from './coach-modals'
+import { PlayerProfileModal } from './player-profile'
+import { SwingAnalyzerModal } from './swing'
+import { StaffPlanner, TrainingEditor } from './training'
+import { EmptyState, Icon, ProfileAvatar, ScreenHeader, SectionTitle } from './ui'
+
+export function CoachDashboard({ session, profile, teams, competitions = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], trainingEvents = [], calendarEvents = [], attendance = [], gameAttendance = [], ownGameAttendance = {}, profiles = [], memberships = [], messages = [], playerRequests = [], playerCandidates = [], pushSubscriptions = [], ownAttendance = {}, onAttendance, attendanceBusy = false, clubLocations = [], transportEvents = [], transportResponses = [], onRefresh, onMessage, swingAccess }) {
+  const ownCoachTeams = teams.filter(team => team.member_role === 'coach' || profile?.role === 'admin')
+  const [selectedTeamId, setSelectedTeamId] = useState(String(ownCoachTeams[0]?.id || ''))
+  const [trainingEditorOpen, setTrainingEditorOpen] = useState(false)
+  const [editingCoachEvent, setEditingCoachEvent] = useState(null)
+  const [messageOpen, setMessageOpen] = useState(false)
+  const [requestOpen, setRequestOpen] = useState(false)
+  const [staffPlannerOpen, setStaffPlannerOpen] = useState(false)
+  const [finalizeSession, setFinalizeSession] = useState(null)
+  const [historyView, setHistoryView] = useState('sessions')
+  const [allTeams, setAllTeams] = useState(ownCoachTeams)
+  const [detailEvent, setDetailEvent] = useState(null)
+  const [requestDetail, setRequestDetail] = useState(null)
+  const [coachPlayerProfile, setCoachPlayerProfile] = useState(null)
+  const [coachStatsOpen, setCoachStatsOpen] = useState(false)
+  const [statEntryOpen, setStatEntryOpen] = useState(null)
+  const [swingAnalyzerOpen, setSwingAnalyzerOpen] = useState(false)
+
+  useEffect(() => {
+    supabase.from('teams').select('id,name,sport,is_active,season_id,foys_match_text,seasons(is_active)').eq('is_active', true).then(({data}) => {
+      const rows=(data||[]).filter(t=>t.seasons?.is_active!==false)
+      setAllTeams(rows)
+      if (profile?.role === 'admin' && !selectedTeamId && rows[0]) setSelectedTeamId(String(rows[0].id))
+    })
+  }, [profile?.role])
+
+  const coachTeams = profile?.role === 'admin' ? allTeams : ownCoachTeams
+  const selectedTeam = coachTeams.find(t => String(t.id) === String(selectedTeamId)) || coachTeams[0]
+  const teamId = Number(selectedTeam?.id || 0)
+  const teamMemberRows = memberships.filter(m => Number(m.team_id) === teamId && m.member_role === 'player')
+  const teamMemberIds = teamMemberRows.map(m => m.profile_id)
+  const teamPlayers = teamMemberIds.map(id => profiles.find(p => p.id === id)).filter(Boolean)
+  function attendancePlayersForEvent(ev) {
+    const baseIds = ev?.audienceMode === 'selected'
+      ? [...(ev?.guestProfileIds || [])]
+      : [...teamMemberIds, ...(ev?.guestProfileIds || [])]
+    const eventKeys = eventKeyCandidates(ev)
+    const requestIds = playerRequests.filter(r => Number(r.requesting_team_id) === teamId && eventKeys.includes(r.event_key)).map(r => Number(r.id))
+    const confirmedGuestIds = playerCandidates.filter(c => requestIds.includes(Number(c.request_id)) && c.response === 'confirmed').map(c => c.profile_id)
+    return [...new Set([...baseIds, ...confirmedGuestIds])].map(id => profiles.find(p => p.id === id)).filter(Boolean)
+  }
+  const teamTrainingEvents = trainingEvents.filter(ev => (ev.teamIds || [ev.teamId]).map(Number).includes(teamId))
+  const teamGames = calendarEvents.filter(ev => selectedTeam && eventTeamMatches(ev, [selectedTeam]).includes(teamId))
+  const now = Date.now()
+  const upcoming = [...teamTrainingEvents, ...teamGames].filter(ev => new Date(ev.start).getTime() >= now).sort((a,b)=>new Date(a.start)-new Date(b.start)).slice(0,8)
+  const past = [...teamTrainingEvents, ...teamGames].filter(ev => new Date(ev.start).getTime() < now).sort((a,b)=>new Date(b.start)-new Date(a.start)).slice(0,50)
+  const openRequests = playerRequests.filter(r => Number(r.requesting_team_id) === teamId && r.status !== 'closed')
+  const incomingRequests = playerRequests.filter(r => Number(r.target_team_id) === teamId && Number(r.requesting_team_id) !== teamId && r.status === 'open')
+  const [nominateRequest, setNominateRequest] = useState(null)
+  const pushEnabledIds = new Set(pushSubscriptions.filter(s=>s.enabled!==false).map(s=>s.profile_id))
+
+  const historyRows = teamPlayers.map(person => {
+    let present=0, absent=0, injured=0, late=0, total=0
+    teamTrainingEvents.filter(ev=>new Date(ev.start).getTime()<now).forEach(ev=>{
+      const row=attendance.find(a=>String(a.event_id)===String(ev.id)&&a.profile_id===person.id)
+      if(row){ total++; if(row.status==='present')present++; if(row.status==='absent')absent++; if(row.status==='injured')injured++; if(row.status==='late')late++; }
+    })
+    teamGames.filter(ev=>new Date(ev.start).getTime()<now).forEach(ev=>{
+      const key=eventTransportKey(ev)
+      const row=gameAttendance.find(a=>eventKeyCandidates(ev).includes(a.event_key)&&a.profile_id===person.id)
+      if(row){ total++; if(row.status==='present')present++; if(row.status==='absent')absent++; if(row.status==='injured')injured++; if(row.status==='late')late++; }
+    })
+    return { person, total, present, absent, injured, late, missed:absent+injured }
+  })
+
+  async function confirmCandidate(candidate) {
+    const { error } = await supabase.rpc('confirm_player_request_candidate',{candidate_id: candidate.id})
+    if(error) return onMessage(`Bevestigen mislukt: ${error.message}`)
+    onMessage('Invaller bevestigd.'); await onRefresh()
+  }
+
+  async function deletePlayerRequest(request) {
+    if (Number(request?.requesting_team_id) !== Number(selectedTeam?.id)) return
+    if (!window.confirm(`Invallerverzoek voor “${request.position||request.event_title}” verwijderen?`)) return
+    const { error } = await supabase.from('player_requests').delete().eq('id', request.id)
+    if (error) return onMessage(`Verzoek verwijderen mislukt: ${error.message}`)
+    setRequestDetail(null)
+    onMessage('Invallerverzoek verwijderd ✓')
+    await onRefresh()
+  }
+
+  if (!coachTeams.length) return <section><ScreenHeader title="Coach"/><EmptyState icon="team" title="Geen coachteam gekoppeld" text="Je coachomgeving verschijnt zodra je als coach aan een team bent gekoppeld." /></section>
+
+  return <section className="coach-page">
+    <div className="coach-heading"><div><p className="eyebrow orange">COACHOMGEVING</p><h1>Coach</h1></div>{coachTeams.length>1 && <select className="coach-team-select" value={selectedTeam?.id || ''} onChange={e=>setSelectedTeamId(e.target.value)}>{coachTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}</div>
+    <p className="coach-team-label">{selectedTeam?.name}</p>
+
+    <div className="coach-quick-grid">
+      <button onClick={()=>{setEditingCoachEvent(null);setTrainingEditorOpen(true)}}><span><Icon name="calendar"/></span><strong>Activiteit toevoegen</strong><small>Training of wedstrijd</small></button>
+      <button onClick={()=>setMessageOpen(true)}><span><Icon name="bell"/></span><strong>Teambericht</strong><small>Ook als pushmelding</small></button>
+      <button onClick={()=>setRequestOpen(true)}><span><Icon name="people"/></span><strong>Invaller aanvragen</strong><small>Verzoek aan coach van ander team</small></button>
+      <button onClick={()=>setStaffPlannerOpen(true)}><span><Icon name="person"/></span><strong>Vrijwilligers plannen</strong><small>Trainer, scoorder of begeleiding</small></button>
+      <button onClick={()=>setCoachStatsOpen(true)}><span><Icon name="stats"/></span><strong>Team stats</strong><small>Team & persoonlijke cijfers</small></button>
+      {(profile?.role === 'admin' || swingAccess === 'coach' || swingAccess === 'admin') && <button className="swing-launch" onClick={()=>setSwingAnalyzerOpen(true)}><span><Icon name="swing"/></span><strong>Swing Analyzer</strong><small>Video, coachanalyse & drills</small></button>}
+    </div>
+
+    <SectionTitle title="Aanwezigheid & historie" />
+    <div className="coach-history-group-head"><strong>Komende activiteiten</strong><small>{upcoming.length} gepland</small></div>
+    <div className="coach-session-list">{upcoming.length ? upcoming.map(ev=>{
+      const rows=ev.type==='training'?attendance.filter(a=>String(a.event_id)===String(ev.id)):gameAttendance.filter(a=>eventKeyCandidates(ev).includes(a.event_key))
+      const yes=rows.filter(r=>r.status==='present'||r.status==='late').length, late=rows.filter(r=>r.status==='late').length, maybe=rows.filter(r=>r.status==='maybe').length
+      return <button type="button" className="coach-session-card" key={ev.uid||`${ev.type}-${ev.id}`} onClick={()=>setDetailEvent(ev)}><div><span className="coach-session-type">{eventTypeLabel(ev)}</span><strong>{ev.title}</strong><small>{formatShortDate(ev.start)} · {formatTimeRange(ev.start,ev.end)}</small></div><div className="coach-session-count"><strong>{yes}</strong><span>aanwezig</span>{late>0&&<small>{late} te laat</small>}{maybe>0&&<small>{maybe} misschien</small>}<Icon name="chevron"/></div></button>
+    }) : <p className="muted coach-empty-line">Geen komende activiteiten voor dit team.</p>}</div>
+
+    <div className="coach-history-group-head history"><strong>Historie</strong><small>{past.length} afgelopen</small></div>
+    <div className="coach-history-tabs"><button className={historyView==='sessions'?'active':''} onClick={()=>setHistoryView('sessions')}>Activiteiten</button><button className={historyView==='players'?'active':''} onClick={()=>setHistoryView('players')}>Per speler</button></div>
+    {historyView==='sessions' ? <div className="coach-history-list">{past.map(ev=>{
+      const rows=ev.type==='training'?attendance.filter(a=>String(a.event_id)===String(ev.id)):gameAttendance.filter(a=>eventKeyCandidates(ev).includes(a.event_key))
+      const c={present:0,absent:0,injured:0,late:0}; rows.forEach(r=>{if(c[r.status]!=null)c[r.status]++})
+      return <button key={ev.uid||`${ev.type}-${ev.id}`} onClick={()=>setFinalizeSession(ev)}><div><strong>{ev.title}</strong><small>{formatShortDate(ev.start)} · {eventTypeLabel(ev)}</small></div><div className="history-statuses"><span>{c.present} aanwezig</span><span>{c.absent} afwezig</span><span>{c.injured} geblesseerd</span><span>{c.late} te laat</span></div><Icon name="chevron"/></button>
+    })}{!past.length&&<p className="muted coach-empty-line">Nog geen afgelopen activiteiten.</p>}</div> : <div className="coach-player-table"><div className="coach-player-head"><span>Speler</span><span>Gemist</span><span>Te laat</span></div>{historyRows.map(r=><article key={r.person.id} className="coach-player-profile-row" onClick={()=>setCoachPlayerProfile(r.person)} role="button" tabIndex="0"><span className="coach-player-name"><ProfileAvatar person={r.person} size="small"/><strong>{r.person.first_name || personName(r.person)}</strong></span><span><strong>{r.missed}</strong><small>{r.absent} afw · {r.injured} gebl</small></span><span><strong>{r.late}</strong></span></article>)}</div>}
+
+    <SectionTitle title="Invallers" />
+    {incomingRequests.length > 0 && <div className="coach-request-list incoming-requests">{incomingRequests.map(req=>{const requestingTeam=allTeams.find(t=>Number(t.id)===Number(req.requesting_team_id));return <article key={`incoming-${req.id}`}><button type="button" className="request-main-button" onClick={()=>setRequestDetail(req)}><div><span className="coach-session-type">VERZOEK ONTVANGEN</span><strong>{requestingTeam?.name || 'Ander team'} zoekt {req.position||`${req.slots_needed||1} invaller${Number(req.slots_needed)===1?'':'s'}`}</strong><small>{req.event_title} · {formatShortDate(req.event_start)} · {formatTimeRange(req.event_start,req.event_end)}</small>{req.event_meet_at&&<small>Verzamelen {formatClock(req.event_meet_at)}</small>}{req.event_location&&<small>{req.event_location}{req.event_address?` · ${req.event_address}`:''}</small>}<p>{req.note || 'Geen extra opmerking.'}</p></div><Icon name="chevron"/></button><button className="secondary orange-outline" onClick={()=>setNominateRequest(req)}>Speelsters voordragen</button></article>})}</div>}
+    <div className="coach-request-list">{openRequests.length ? openRequests.map(req=>{
+      const candidates=playerCandidates.filter(c=>c.request_id===req.id)
+      const targetTeam=allTeams.find(t=>Number(t.id)===Number(req.target_team_id))
+      return <article key={req.id}><button type="button" className="request-main-button" onClick={()=>setRequestDetail(req)}><div><strong>{req.position || 'Speler gezocht'}</strong><small>{req.event_title} · {formatShortDate(req.event_start)}</small><p>Verzoek aan <strong>{targetTeam?.name || 'ander team'}</strong>{req.note?` · ${req.note}`:''}</p></div><Icon name="chevron"/></button><div className="request-chips"><span>{candidates.length} voorgedragen</span><span>{candidates.filter(c=>c.response==='available').length} beschikbaar</span><span>{candidates.filter(c=>c.response==='confirmed').length} bevestigd</span></div><div className="request-candidate-list">{candidates.filter(c=>['invited','available','confirmed'].includes(c.response)).map(c=>{const person=profiles.find(p=>p.id===c.profile_id);return <div key={c.id}><span><ProfileAvatar person={person} size="small"/><strong>{person?.first_name||personName(person)}</strong><small>{playerSportLine(person)} · {c.response==='confirmed'?'Bevestigd':c.response==='available'?'Kan meedoen':'Uitgenodigd'}</small></span>{c.response==='available'&&<button className="mini-action" onClick={()=>confirmCandidate(c)}>Bevestigen</button>}</div>})}</div></article>
+    }) : <p className="muted coach-empty-line">Geen uitgaande invallerverzoeken.</p>}</div>
+
+    <SectionTitle title="Pushstatus team" />
+    <div className="coach-push-list">{teamPlayers.map(person=><article key={person.id}><span><ProfileAvatar person={person} size="small"/><strong>{person.first_name||personName(person)}</strong></span><small>{pushEnabledIds.has(person.id)?'Meldingen actief':'Nog niet ingeschakeld'}</small></article>)}</div>
+
+    {trainingEditorOpen && <TrainingEditor profile={profile} teams={coachTeams} competitions={competitions} profiles={profiles} memberships={memberships} event={editingCoachEvent} onClose={()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null)}} onSaved={async()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null);await onRefresh()}} />}
+    {messageOpen && <CoachMessageModal session={session} team={selectedTeam} messages={messages.filter(message=>Number(message.team_id)===Number(selectedTeam?.id))} onClose={()=>setMessageOpen(false)} onChanged={onRefresh} onMessage={onMessage} />}
+    {requestOpen && <PlayerRequestModal session={session} team={selectedTeam} teams={coachTeams} profiles={profiles} memberships={memberships} calendarEvents={calendarEvents} trainingEvents={trainingEvents} onClose={()=>setRequestOpen(false)} onSaved={async()=>{setRequestOpen(false);await onRefresh()}} onMessage={onMessage} />}
+    {staffPlannerOpen && <StaffPlanner session={session} events={teamTrainingEvents} onClose={()=>setStaffPlannerOpen(false)} onChanged={onRefresh} />}
+    {nominateRequest && <NominatePlayersModal session={session} request={nominateRequest} team={selectedTeam} profiles={profiles} memberships={memberships} onClose={()=>setNominateRequest(null)} onSaved={async()=>{setNominateRequest(null);await onRefresh()}} onMessage={onMessage} />}
+    {finalizeSession && <FinalizeAttendanceModal event={finalizeSession} team={selectedTeam} players={attendancePlayersForEvent(finalizeSession)} attendance={attendance} gameAttendance={gameAttendance} onClose={()=>setFinalizeSession(null)} onSaved={onRefresh} onMessage={onMessage} />}
+    {requestDetail && <PlayerRequestDetailModal request={requestDetail} selectedTeam={selectedTeam} allTeams={allTeams} profiles={profiles} candidates={playerCandidates.filter(c=>c.request_id===requestDetail.id)} onConfirm={confirmCandidate} onNominate={()=>{setNominateRequest(requestDetail);setRequestDetail(null)}} onDelete={()=>deletePlayerRequest(requestDetail)} onClose={()=>setRequestDetail(null)} />}
+    {detailEvent?.type === 'training' && <TrainingDetailModal event={detailEvent} current={ownAttendance[String(detailEvent.id)]} onAttendance={onAttendance} busy={attendanceBusy} canManage={true} onEdit={()=>{setEditingCoachEvent(detailEvent);setDetailEvent(null);setTrainingEditorOpen(true)}} onManageAttendance={()=>setFinalizeSession(detailEvent)} onClose={()=>setDetailEvent(null)} attendance={attendance.filter(row=>String(row.event_id)===String(detailEvent.id))} profiles={profiles} memberships={memberships} />}
+    {detailEvent && detailEvent.type !== 'training' && <ActivityDetailModal event={detailEvent} competitions={competitions} profile={profile} teams={teams} profiles={profiles} memberships={memberships} current={ownGameAttendanceForEvent(detailEvent,ownGameAttendance)} onAttendance={onAttendance} attendanceBusy={attendanceBusy} gameAttendance={gameAttendance} playerRequests={playerRequests} playerCandidates={playerCandidates} clubLocations={clubLocations} transportEvent={findTransportEvent(detailEvent, transportEvents)} transportResponses={transportResponses} gameStats={gameStats.filter(s=>s.game_key===eventTransportKey(detailEvent))} onChanged={onRefresh} onEdit={detailEvent.source==='supabase'?()=>{setEditingCoachEvent(detailEvent);setDetailEvent(null);setTrainingEditorOpen(true)}:null} onManageAttendance={()=>setFinalizeSession(detailEvent)} onClose={()=>setDetailEvent(null)} />}
+    {coachStatsOpen && <CoachStatsModal team={selectedTeam} players={teamPlayers} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={teamTrainingEvents} calendarEvents={teamGames} gameStats={gameStats} measurements={measurements} onPlayer={person=>{setCoachStatsOpen(false);setCoachPlayerProfile(person)}} onAddGame={()=>setStatEntryOpen('game')} onAddMeasurement={()=>setStatEntryOpen('measurement')} onClose={()=>setCoachStatsOpen(false)} />}
+    {statEntryOpen && <CoachStatEntryModal mode={statEntryOpen} team={selectedTeam} players={teamPlayers} onClose={()=>setStatEntryOpen(null)} onSaved={async()=>{setStatEntryOpen(null);await onRefresh()}} />}
+    {swingAnalyzerOpen && <SwingAnalyzerModal session={session} profile={profile} accessLevel={profile?.role === 'admin' ? 'admin' : swingAccess} team={selectedTeam} players={teamPlayers} profiles={profiles} memberships={memberships} onClose={()=>setSwingAnalyzerOpen(false)} />}
+    {coachPlayerProfile && <PlayerProfileModal person={coachPlayerProfile} competitions={competitions} teams={teams} team={selectedTeam} viewerProfile={profile} viewerMembership={{member_role:'coach'}} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onRefresh} onClose={()=>setCoachPlayerProfile(null)} />}
+  </section>
+}
