@@ -2,7 +2,7 @@
 
 import {useState} from 'react'
 import {battingTotals} from '../../lib/boxscore-import.mjs'
-import {situationSplits,countSplits,recentForm,latestGameDate,pitchOutcome,pitchOutcomeColors} from '../../lib/boxscore-match-report.mjs'
+import {situationSplits,countSplits,recentForm,latestGameDate,pitchOutcome,pitchOutcomeColors,firstPitchStats} from '../../lib/boxscore-match-report.mjs'
 
 const fmt=v=>v==null?'—':v.toFixed(3).replace(/^0/,'')
 const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—'
@@ -15,7 +15,15 @@ function PitchOutcomes({pitches}){
     <div className="bs-report-bars">{categories.map(({label,color,n})=><div key={label} className="bs-report-bar"><span>{label}</span><div className="bs-report-track"><div style={{width:(pitches.length?100*n/pitches.length:0)+'%',background:color}}/></div><strong>{n} · {pct(n,pitches.length)}</strong></div>)}</div>
     <small className="bs-report-source-note">AVG per kwart strikezone: geen locatiegegevens.</small></div>
 }
-export default function MatchReport({rows,events,loaded,complete,matchupLabel}){
+function FirstPitch({events}){
+  const s=firstPitchStats(events)
+  const detail=n=>n+' / '+s.known+' pitches'
+  return <div className="bs-report-block"><div className="bs-section-header"><h3>First pitch · 0-0</h3><small className="bs-report-source-note">Onafhankelijk van countfilter</small></div>
+    <div className="bs-coverage"><Metric label="Eerste pitches" value={s.total}/><Metric label="Swing%" value={pct(s.swings,s.known)} detail={detail(s.swings)}/><Metric label="Contact%" value={pct(s.contact,s.known)} detail={detail(s.contact)}/><Metric label="In play%" value={pct(s.inPlay,s.known)} detail={detail(s.inPlay)}/></div>
+    {s.unknown>0&&<small className="bs-report-source-note">{s.unknown} onbekende pitchuitkomsten buiten de percentages</small>}
+  </div>
+}
+export default function MatchReport({rows,events,firstPitchEvents=events,loaded,complete,matchupLabel}){
   const [endOverride,setEndOverride]=useState('')
   const total=battingTotals(rows),latest=latestGameDate(rows),end=endOverride||latest
   const form=recentForm(rows,end)
@@ -37,6 +45,7 @@ export default function MatchReport({rows,events,loaded,complete,matchupLabel}){
     <div className="bs-section-header"><div><h3>Situational hitting</h3><small className="bs-report-source-note">{matchupLabel}</small></div></div>
     {!loaded?<div className="bs-empty"><p>Laad de wedstrijdacties om de splits te zien.</p></div>:<>
       {!complete&&<p className="notice error">De play-by-play is mogelijk onvolledig. De cijfers hieronder zijn alleen over geladen acties.</p>}
+      <FirstPitch events={firstPitchEvents}/>
       <PitchOutcomes pitches={pitches}/>
       <div className="bs-report-block"><h3>Lopers op de honken</h3>{splits.unknown>0&&<small className="bs-report-source-note">{splits.unknown} acties zonder bekende honkbezetting</small>}
         <Table headers={['Situatie','PA','AB','H','AVG','OBP','SLG','HR','RBI','K%']} rows={situationRows}/>
