@@ -123,8 +123,8 @@ export function SprayMap({plays,title,hitResult='all',onHitResult}) {
   const keyOf=p=>String(p.season||'')+'-'+String(p.game_id)+'-'+p.id
   const chosen=visible.find(({p})=>keyOf(p)===selected)
   const t=key=>'url(#'+uid+key+')'
-  const fieldPath='M59 548 A565 565 0 0 1 1181 548 L662 970 Q620 1003 578 970 Z'
-  const fieldInner='M70 544 A554 554 0 0 1 1170 544 L655 960 Q620 990 585 960 Z'
+  const fieldPath='M59 548 A564.2232142857143 564.2232142857143 0 0 1 1181 548 L662 970 Q620 1003 578 970 Z'
+  const fieldInner='M70 539.9343333958592 A554.2232142857143 554.2232142857143 0 0 1 1170 539.9343333958592 L655 960 Q620 990 585 960 Z'
   return <Frame eyebrow="MIJN OG / SCOUTING" heading="Hittinganalyse" title={title} subtitle="Spray chart · KNBSB referentieprojectie" actions={<span className="bs-location-chip">70 M · REFERENTIEHEK</span>}>
     <div className="bs-location-visual"><svg viewBox={sprayReference.viewBox} role="img" aria-label="Softbalveld met vaste projectie gereconstrueerd uit de KNBSB-spraychart; slagresultaten zijn de officiële registraties">
       <defs>
@@ -141,14 +141,14 @@ export function SprayMap({plays,title,hitResult='all',onHitResult}) {
       <path d={fieldInner} fill={t('grass')}/>
       <path d={fieldInner} fill={t('stripes')}/>
       <rect x="50" y="40" width="1140" height="944" opacity=".09" filter={t('grain')} clipPath={t('fieldclip')} style={{mixBlendMode:'soft-light'}}/>
-      <path d="M358 564 A286 286 0 0 1 881 564 L620 817 Z" fill={t('dirt')}/>
+      <path d="M358 564 A277.316 277.316 0 0 1 881 564 L620 817 Z" fill={t('dirt')}/>
       <path d="M494 617 L583 524 Q620 548 657 524 L746 617 Q721 652 749 685 L659 776 H581 L491 685 Q519 652 494 617 Z" fill="#387a3c"/>
       <circle cx="620" cy="656" r="30" fill="#b4865e"/>
       <circle cx="620" cy="656" r="30" stroke="#f4e3cb" strokeWidth="2" fill="none" opacity=".7"/>
       <rect x="609" y="653" width="22" height="6" rx="1" fill="#fdfcf3"/>
       <path d="M120 330 L620 817 L1118 335" stroke="#fff9eb" strokeWidth="3" fill="none"/>
-      <path d="M59 548 A565 565 0 0 1 1181 548" stroke="#152c23" strokeWidth="13" fill="none"/>
-      <path d="M59 548 A565 565 0 0 1 1181 548" stroke="#ffd368" strokeWidth="5" fill="none"/>
+      <path d="M59 548 A564.2232142857143 564.2232142857143 0 0 1 1181 548" stroke="#152c23" strokeWidth="13" fill="none"/>
+      <path d="M59 548 A564.2232142857143 564.2232142857143 0 0 1 1181 548" stroke="#ffd368" strokeWidth="5" fill="none"/>
       {[120,1118].map((x,i)=><g key={x}><path d={'M '+x+' '+(i===0?330:335)+' v-31'} stroke="#edc54f" strokeWidth="5"/><circle cx={x} cy={i===0?299:304} r="3" fill="#fff2a1"/></g>)}
       {[[451,648],[619,482],[789,648]].map(([x,y],i)=><rect key={i} x={x-8} y={y-8} width="16" height="16" rx="1" fill="white" transform={'rotate(45 '+x+' '+y+')'}/>)}
       <path d="M570 777 H670 V828 L620 879 L570 828 Z" fill="#b58a61"/>
