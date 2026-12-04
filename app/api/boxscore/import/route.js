@@ -42,6 +42,31 @@ export async function GET(request) {
     const q=new URL(request.url).searchParams
     const competition=q.get('competition')
     if(!validCompetition(competition)) throw new BoxscoreError('Ongeldig seizoen.',400)
+    // Read-only, admin-authorized scouting data from stored Boxscore games.
+    // No requests to the external source and no changes to any database rows.
+    if(q.has('player')) {
+      const id=Number(q.get('player'))
+      if(!validId(id)||q.has('game')) throw new BoxscoreError('Ongeldige speelsterselectie.',400)
+      const plays=[]
+      let games=0
+      for(let start=0;;start+=10) {
+        const page=checked(await db.from('boxscore_games')
+          .select('game_id,phase,raw')
+          .eq('competition',competition)
+          .contains('player_ids',[id])
+          .order('game_id').range(start,start+9))
+        games+=page.length
+        for(const row of page) {
+          for(const p of readablePlays(row.raw)) {
+            if(Number(p.batterid)!==id&&Number(p.pitcherid)!==id) continue
+            if(!(Number(p.pitch_pitches)>0||Number(p.hittype)>0||Number(p.hitdistance)>0)) continue
+            plays.push({...p,game_id:row.game_id,phase:row.phase})
+          }
+        }
+        if(page.length<10) break
+      }
+      return reply({competition,playerId:id,games,plays})
+    }
     if(q.has('game')) {
       const id=Number(q.get('game'))
       if(!validId(id)) throw new BoxscoreError('Ongeldige wedstrijd.',400)
