@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import './location-charts.css'
+import { pitchOutcome, pitchOutcomeColors } from '../../lib/boxscore-match-report.mjs'
 import { classifyContact as hitKind, contactColors as hitColors, prePitchCount } from '../../lib/boxscore-scouting.mjs'
 import { sprayReference, calibrateSprayPoint, beyondReferenceFence, inSprayViewport } from '../../lib/boxscore-spray-projection.mjs'
 
@@ -10,8 +11,8 @@ const pitch=p=>Number(p.pitch_pitches)>0
 const validPitch=p=>pitch(p)&&n(p.pitchheight)>0&&n(p.pitchoutside)!=null
 const count=(rows,fn)=>rows.filter(fn).length
 const percent=(a,b)=>b?(a/b*100).toLocaleString('nl-NL',{maximumFractionDigits:1})+'%':'—'
-const pitchKind=p=>Number(p.pitch_balls)>0?'Ball':Number(p.pitch_strikes)>0?'Strike':'Overig'
-const pitchColors={Ball:'#75cc72',Strike:'#ff9b35',Overig:'#61b9ec'}
+const pitchKind=pitchOutcome
+const pitchColors=pitchOutcomeColors
 const handLabel=h=>({L:'Links (L)',R:'Rechts (R)',S:'Switch (S)'})[h]||'Onbekend'
 const eventDate=p=>p.game_date?String(p.game_date).slice(0,10):'Datum onbekend'
 const opponent=(p,role)=> (role==='pitcher'?p.batter_team:p.pitcher_team)||'Onbekend'
@@ -76,7 +77,7 @@ export function PitchMap({plays,domain,title,role='batter'}) {
   const [mode,setMode]=useState('registrations')
   const [selected,setSelected]=useState(null)
   const valid=plays.filter(validPitch)
-  const balls=count(plays,p=>pitchKind(p)==='Ball'),strikes=count(plays,p=>pitchKind(p)==='Strike')
+  const balls=count(plays,p=>Number(p.pitch_balls)>0),strikes=count(plays,p=>Number(p.pitch_strikes)>0)
   const other=plays.length-balls-strikes
   // The range is for inspection of original score codes, not a physical coordinate conversion.
   const sourceX=Math.max(60,domain?.x||60),sourceY=Math.max(70,domain?.y||70)
@@ -107,7 +108,7 @@ export function PitchMap({plays,domain,title,role='batter'}) {
       {sourceMode&&<g><rect x="88" y="12" width="344" height="24" rx="12" fill="#151b21" fillOpacity=".86"/><text x="260" y="28" fill="#ffbc85" fontSize="11" textAnchor="middle" fontWeight="700">BRONCODES · GEEN WERKELIJKE PITCHLOCATIES</text></g>}
     </svg></div>
     <Legend colors={pitchColors}/>
-    <KPIs items={[[ 'Pitches',plays.length ],['Strikes',strikes],['Balls',balls],['Strike %',percent(strikes,plays.length)]]}/>
+    <KPIs items={[[ 'Pitches',plays.length ],['Called strikes',count(plays,p=>pitchKind(p)==='Called strike')],['Swing & miss',count(plays,p=>pitchKind(p)==='Swing & miss')],['In play',count(plays,p=>pitchKind(p)==='In play')]]}/>
     <div className="bs-location-note">Slaghandigheid uit Boxscore: {handedness}. {hands.includes('S')?'Werkelijke slagkant van switch hitters per pitch onbekend.':''} De broncodes worden niet gespiegeld zolang de referentierichting niet bevestigd is.</div>
     {chosen&&mode==='points'&&<div className="bs-location-detail"><strong>{pitchKind(chosen)} · count {countLabel(chosen)} · inning {chosen.inning??'—'}</strong><span>Tegenstander: {opponent(chosen,role)} · {eventDate(chosen)}</span><span>Pitcher: {chosen.pitcher_name||'Onbekend'} · slagvrouw: {chosen.batter_name||'Onbekend'} ({handLabel(chosen.batter_bats)})</span><span>Bronwaarden: {chosen.pitchoutside} / {chosen.pitchheight}</span><span>{chosen.narrative||'Geen wedstrijdomschrijving.'}</span></div>}
     <div className="bs-location-note">{sourceMode?'Bronpunten zijn scorecodes. Ze hangen vrijwel volledig samen met de geregistreerde ball/strike-uitkomst en mogen niet als echte pitchposities of Zone% worden gelezen. '+valid.length+' / '+plays.length+' bruikbare bronpunten.':'De 3×3 strikezone is een illustratie. De bron levert geen betrouwbaar onafhankelijke pitchlocaties. Strike% is gebaseerd op geregistreerde strikes, niet op pitches binnen de zone.'}{other>0?' · '+other+' overige registraties.':''}</div>
