@@ -74,7 +74,7 @@ export async function GET(request) {
         for(const row of page) {
           for(const p of readablePlays(row.raw)) {
             if(Number(p.batterid)!==id&&Number(p.pitcherid)!==id) continue
-            if(!(Number(p.pitch_pitches)>0||Number(p.hittype)>0||Number(p.hitdistance)>0)) continue
+            if(!(Number(p.pitch_pitches)>0||Number(p.hittype)>0||Number(p.hitdistance)>0||Number(p.pa)>0||Number(p.ab)>0)) continue
             plays.push({...p,game_id:row.game_id,phase:row.phase})
           }
         }
