@@ -5,12 +5,11 @@ import { battingTotals } from '../../lib/boxscore-import.mjs'
 import PerformanceTrend from './performance-trend'
 import { PitchMap, SprayMap } from './location-charts'
 import { classifyContact as resultOf, contactColors as hitColors, selectMatchup } from '../../lib/boxscore-scouting.mjs'
+import { buildPlayerIndex, identityFor, normalizePlayerName as normal } from '../../lib/boxscore-player-identity.mjs'
 
 const fmt=v=>v==null?'—':v.toFixed(3).replace(/^0/,'')
 const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
 const num=v=>v==null||v===''?null:Number.isFinite(Number(v))?Number(v):null
-const validId=v=>Number.isSafeInteger(Number(v))&&Number(v)>0
-const normal=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ')
 const contact=p=>Number(p.hittype)>0||Number(p.hitdistance)>0
 const pitch=p=>Number(p.pitch_pitches)>0
 const locatedPitch=p=>pitch(p)&&num(p.pitchheight)>0&&num(p.pitchoutside)!=null
@@ -45,20 +44,10 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
   const requestId=useRef(0)
 
   const games=useMemo(()=>seasons.flatMap(season=>(allStates[season]?.imported||[]).map(g=>({...g,competition:season}))),[seasons,allStates])
-  const playerMap=useMemo(()=>{
-    const map=new Map()
-    for(const g of games) for(const p of g.players||[]){
-      if(!validId(p.id)||!p.name)continue
-      const id=String(p.id),item=map.get(id)||{id,name:p.name,names:new Set(),seasons:new Set()}
-      item.names.add(p.name);item.seasons.add(g.competition);map.set(id,item)
-    }
-    return map
-  },[games])
-  const namesCount=new Map()
-  for(const p of playerMap.values())namesCount.set(normal(p.name),(namesCount.get(normal(p.name))||0)+1)
-  const players=[...playerMap.values()].filter(p=>[...p.names].some(n=>normal(n).includes(normal(query)))).sort((a,b)=>a.name.localeCompare(b.name,'nl')||Number(a.id)-Number(b.id))
+  const {playerMap,aliasMap}=useMemo(()=>buildPlayerIndex(games),[games])
+  const players=[...playerMap.values()].filter(p=>[...p.names].some(n=>normal(n).includes(normal(query)))).sort((a,b)=>a.name.localeCompare(b.name,'nl')||a.id.localeCompare(b.id))
   const selected=playerMap.get(player)
-  const allRows=selected?games.flatMap(g=>(g.players||[]).filter(p=>String(p.id)===player).map(p=>({...p,game:g,season:g.competition}))):[]
+  const allRows=selected?games.flatMap(g=>(g.players||[]).filter(p=>identityFor(aliasMap,g.competition,p.id)===player).map(p=>({...p,game:g,season:g.competition}))):[]
   const phases=[...new Set(allRows.map(r=>r.game.phase).filter(Boolean))].sort()
   const playerRows=allRows.filter(r=>!phase||r.game.phase===phase)
   const trend=seasons.map(season=>{const rows=playerRows.filter(p=>p.season===season);return {year:season,rows,games:rows.length,stats:battingTotals(rows)}})
@@ -70,17 +59,17 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
     const generation=++requestId.current
     if(!who){setLocations(null);setLoading(false);return}
     setLoading(true);setLocations(null)
-    const years=seasons.filter(y=>who.seasons.has(y))
+    const aliases=[...who.aliases.entries()].sort((a,b)=>a[0].localeCompare(b[0]))
     try {
-      const results=await Promise.allSettled(years.map(y=>api(null,null,y,Number(id))))
+      const results=await Promise.allSettled(aliases.map(([y,sourceId])=>api(null,null,y,sourceId)))
       if(generation!==requestId.current)return
       const byYear={},errors=[]
       results.forEach((result,i)=>{
-        const y=years[i]
-        if(result.status==='fulfilled'&&Array.isArray(result.value?.plays)&&String(result.value.playerId)===String(id)&&result.value.competition===y)byYear[y]=result.value
+        const [y,sourceId]=aliases[i]
+        if(result.status==='fulfilled'&&Array.isArray(result.value?.plays)&&String(result.value.playerId)===String(sourceId)&&result.value.competition===y)byYear[y]=result.value
         else errors.push(y.slice(2)+': '+(result.reason?.message||'Ongeldige respons'))
       })
-      setLocations({id:String(id),byYear,errors})
+      setLocations({id:String(id),aliases:new Map(aliases),byYear,errors})
     } finally {if(generation===requestId.current)setLoading(false)}
   }
   function choose(id){
@@ -88,11 +77,11 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
     void loadLocations(id)
   }
   const activeLocations=locations?.id===player?locations:null
-  const events=activeLocations?Object.entries(activeLocations.byYear).flatMap(([season,data])=>data.plays.map(p=>({...p,season}))).filter(p=>!phase||p.phase===phase):[]
+  const events=activeLocations?Object.entries(activeLocations.byYear).flatMap(([season,data])=>data.plays.map(p=>({...p,season,batter_key:identityFor(aliasMap,season,p.batterid),pitcher_key:identityFor(aliasMap,season,p.pitcherid)}))).filter(p=>!phase||p.phase===phase):[]
   const roleEvents=selectMatchup(events,{player,role})
   const scope=roleEvents.filter(p=>compare||year==='all'||p.season===year)
-  const againstId=p=>String(role==='batter'?p.pitcherid:p.batterid)
-  const againstName=p=>(role==='batter'?p.pitcher_name:p.batter_name)||playerMap.get(againstId(p))?.name||'Onbekend'
+  const againstId=p=>role==='batter'?p.pitcher_key:p.batter_key
+  const againstName=p=>{const key=againstId(p),profile=playerMap.get(key);return (profile?.name||(role==='batter'?p.pitcher_name:p.batter_name)||'Onbekend')+(profile?.ambiguous?' · '+p.season.slice(2)+' · ID '+(role==='batter'?p.pitcherid:p.batterid):'')}
   const teamOf=p=>role==='batter'?p.pitcher_team:p.batter_team
   const handOf=p=>(role==='batter'?p.pitcher_throws:p.batter_bats)||'unknown'
   const teams=[...new Set(scope.map(teamOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'nl'))
@@ -102,7 +91,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
     if(activeOpponent!=='all'&&teamOf(p)!==activeOpponent)continue
     if(hand!=='all'&&handOf(p)!==hand)continue
     const id=againstId(p)
-    if(!validId(id))continue
+    if(!id)continue
     const old=againstOptions.get(id)
     againstOptions.set(id,{name:againstName(p),count:(old?.count||0)+(pitch(p)?1:0)})
   }
@@ -117,21 +106,21 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
   const chartYears=compare?seasons.filter(y=>activeLocations?.byYear[y]):[year]
   const bySeason=(rows,y)=>rows.filter(p=>y==='all'||p.season===y)
   const coverage=seasons.map(y=>{const p=bySeason(pitchFiltered,y),h=bySeason(hitFiltered,y),pl=p.filter(locatedPitch),hl=h.filter(locatedHit),launch=hl.filter(v=>num(v.hitlaunch)>0);return {y,p,h,pl,hl,launch}})
-  const stale=activeLocations&&seasons.some(y=>allRows.filter(r=>r.season===y).length!==(activeLocations.byYear[y]?.games||0))
+  const stale=activeLocations&&seasons.some(y=>selected?.aliases.get(y)!==activeLocations.aliases?.get(y)||allRows.filter(r=>r.season===y).length!==(activeLocations.byYear[y]?.games||0))
   const hasData=Object.values(allStates).some(s=>s?.imported?.length)
   return <>
     <div className="bs-section-header"><div><p className="eyebrow orange">Spelersprofiel</p><h2>Speelster analyseren</h2><p>Volg de ontwikkeling over alle opgeslagen seizoenen, onafhankelijk van club.</p></div><span className="type-chip">{playerMap.size} speelsters</span></div>
     <div className="bs-coverage" aria-label="Datadekking per seizoen">{seasons.map(y=>{const s=allStates[y],n=s?.imported?.length||0,total=s?.schedule?.length||0;return <div className="bs-season" key={y}><strong>{y.slice(2)}</strong><span>{s?n+' / '+total+' wedstrijden':'Niet geladen'}</span><progress className="bs-progress" aria-label={'Dekking '+y.slice(2)} max={Math.max(1,total)} value={Math.min(n,Math.max(1,total))}/><small>{total?Math.round(n/total*100)+'% geïmporteerd':s?'Geen schema':'Gegevens vernieuwen'}</small></div>})}</div>
     {!hasData?<div className="bs-empty"><h3>Nog geen scoutingdata</h3><p>Importeer wedstrijden via Importbeheer of vernieuw opgeslagen gegevens.</p></div>:<div className="bs-fields">
       <label>Zoek op naam<input className="bs-input" placeholder="Bijv. Suka van Gurp" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <label>Speelster<select className="bs-select" value={player} onChange={e=>choose(e.target.value)}><option value="">Selecteer speelster</option>{players.map(p=><option key={p.id} value={p.id}>{p.name}{namesCount.get(normal(p.name))>1?' · ID '+p.id:''} · {p.seasons.size} seizoen(en)</option>)}</select></label>
+      <label>Speelster<select className="bs-select" value={player} onChange={e=>choose(e.target.value)}><option value="">Selecteer speelster</option>{players.map(p=><option key={p.id} value={p.id}>{p.name}{p.ambiguous?' · '+p.latestSeason.slice(2)+' · ID '+p.aliases.get(p.latestSeason):''} · {p.seasons.size} seizoen(en)</option>)}</select></label>
     </div>}
     {hasData&&!selected&&<div className="bs-empty"><h3>Kies een speelster</h3><p>Bekijk slagstatistieken, meerjarige trends, pitchlocaties en spray charts.</p></div>}
     {selected&&<>
       <div className="bs-player-header"><div><p className="eyebrow">Scoutingprofiel</p><h3>{selected.name}</h3><p>{currentRows.length} wedstrijden · {year==='all'?'Alle seizoenen':year.slice(2)}{phase?' · '+phase:''}</p></div>
         <div className="bs-kpis">{[['AVG',fmt(total.avg)],['OBP',fmt(total.obp)],['SLG',fmt(total.slg)],['PA',total.pa]].map(([label,value])=><div className="bs-kpi" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
       </div>
-      {(namesCount.get(normal(selected.name))>1||selected.names.size>1)&&<p role="status">Identiteit controleren: de bron bevat meerdere ID's met dezelfde naam of verschillende namen bij dit ID. Verschillende ID's worden niet automatisch samengevoegd.</p>}
+      {selected.ambiguous?<p role="status">Identiteit controleren: dezelfde naam komt meerdere keren in één seizoen voor, of de naam bij dit bron-ID wisselt. Deze profielen zijn niet automatisch samengevoegd.</p>:selected.seasons.size>1&&<p>{selected.seasons.size} seizoenen gekoppeld op volledige naam, onafhankelijk van club en Boxscore-ID.</p>}
       <div className="bs-fields"><label>Seizoen <select className="bs-select" value={year} onChange={e=>{setYear(e.target.value);setCompare(false);setAgainst('all');setOpponent('all')}}><option value="all">Alle seizoenen</option>{seasons.map(y=><option key={y} value={y}>{y.slice(2)}</option>)}</select></label>
       <label>Fase <select className="bs-select" value={phase} onChange={e=>{setPhase(e.target.value);setAgainst('all');setOpponent('all')}}><option value="">Alle fases</option>{phases.map(p=><option key={p}>{p}</option>)}</select></label></div>
       <p>{currentRows.length} geïmporteerde wedstrijden in selectie. Een onvolledig seizoen is geen volledig jaartotaal.</p>
@@ -169,7 +158,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
         <Table headers={['Seizoen','Contactacties','Grondbal (1)','Line drive (2)','Fly ball (3)','Pop-up (4)','Overig/onbekend']} rows={coverage.map(t=>activeLocations.byYear[t.y]?[t.y.slice(2),t.h.length,...[1,2,3,4].map(k=>pct(t.h.filter(p=>Number(p.hittype)===k).length,t.h.length)),pct(t.h.filter(p=>![1,2,3,4].includes(Number(p.hittype))).length,t.h.length)]:[t.y.slice(2),'Geen data',...Array(5).fill('—')])}/>
       </>}
       <h4>Wedstrijden in selectie</h4>
-      <Table headers={['Seizoen','Datum','Wedstrijd','PA','H','BB','SO','HR','Pitches gegooid','']} rows={[...currentRows].sort((a,b)=>String(b.game.game_date).localeCompare(String(a.game.game_date))).map(p=>[p.season.slice(2),p.game.game_date?.slice(0,10),p.game.home_team+' – '+p.game.away_team,p.stats.pa,p.stats.h,p.stats.bb,p.stats.so,p.stats.hr,p.stats.pitch_pitches,<button disabled={busy} onClick={()=>onOpenGame(p.game.game_id,p.season,Number(player))}>Play-by-play</button>])}/>
+      <Table headers={['Seizoen','Datum','Wedstrijd','PA','H','BB','SO','HR','Pitches gegooid','']} rows={[...currentRows].sort((a,b)=>String(b.game.game_date).localeCompare(String(a.game.game_date))).map(p=>[p.season.slice(2),p.game.game_date?.slice(0,10),p.game.home_team+' – '+p.game.away_team,p.stats.pa,p.stats.h,p.stats.bb,p.stats.so,p.stats.hr,p.stats.pitch_pitches,<button disabled={busy} onClick={()=>onOpenGame(p.game.game_id,p.season,Number(p.id))}>Play-by-play</button>])}/>
     </>}
   </>
 }
