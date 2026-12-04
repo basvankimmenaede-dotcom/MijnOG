@@ -2,21 +2,16 @@
 
 import { useId, useState } from 'react'
 import './location-charts.css'
-import { classifyContact as hitKind, contactColors as hitColors, fenceFeet, distanceConflict, displayDistance } from '../../lib/boxscore-scouting.mjs'
+import { classifyContact as hitKind, contactColors as hitColors } from '../../lib/boxscore-scouting.mjs'
+import { sprayReference, calibrateSprayPoint, beyondReferenceFence, inSprayViewport } from '../../lib/boxscore-spray-projection.mjs'
 
 const n=v=>v==null||v===''?null:Number.isFinite(Number(v))?Number(v):null
 const pitch=p=>Number(p.pitch_pitches)>0
-const hit=p=>Number(p.hittype)>0||Number(p.hitdistance)>0
 const validPitch=p=>pitch(p)&&n(p.pitchheight)>0&&n(p.pitchoutside)!=null
-const validHit=p=>hit(p)&&n(p.hitdistance)>0&&n(p.hitpull)!=null&&Math.abs(Number(p.hitpull))<=90
 const count=(rows,fn)=>rows.filter(fn).length
 const percent=(a,b)=>b?(a/b*100).toLocaleString('nl-NL',{maximumFractionDigits:1})+'%':'—'
-const decimal=v=>v.toLocaleString('nl-NL',{minimumFractionDigits:1,maximumFractionDigits:1})
 const pitchKind=p=>Number(p.pitch_balls)>0?'Ball':Number(p.pitch_strikes)>0?'Strike':'Overig'
 const pitchColors={Ball:'#75cc72',Strike:'#ff9b35',Overig:'#61b9ec'}
-const feetToMeters=0.3048
-const field={base:60,rubber:43,circle:8,fence:fenceFeet,track:12}
-const formatDist=ft=>decimal(ft*feetToMeters)+' m*'
 const handLabel=h=>({L:'Links (L)',R:'Rechts (R)',S:'Switch (S)'})[h]||'Onbekend'
 const eventDate=p=>p.game_date?String(p.game_date).slice(0,10):'Datum onbekend'
 const opponent=(p,role)=> (role==='pitcher'?p.batter_team:p.pitcher_team)||'Onbekend'
@@ -119,61 +114,59 @@ export function PitchMap({plays,domain,title,role='batter'}) {
 }
 
 // Use one common source-distance scale across seasons. All playing-field geometry is in feet.
-export function SprayMap({plays,maxDistance,maxLateral,title}) {
+export function SprayMap({plays,title,hitResult='all',onHitResult}) {
   const uid=useId().replace(/:/g,'')+'-spray-'
   const [selected,setSelected]=useState(null)
-  const valid=plays.filter(validHit)
-  const longest=Math.max(0,...valid.map(p=>Number(p.hitdistance)))
-  const conflicts=count(valid,distanceConflict)
-  const extent=Math.max(330,Number(maxDistance)||330,longest)
-  const lateral=Math.max(160,Number(maxLateral)||0,...valid.map(p=>Math.abs(Math.sin(Number(p.hitpull)*Math.PI/180)*Number(p.hitdistance))))
-  const s=Math.min(1.13,235/lateral,350/extent),ox=260,oy=410
-  const xy=(angle,d)=>[ox+Math.sin(angle*Math.PI/180)*d*s,oy-Math.cos(angle*Math.PI/180)*d*s]
-  const arc=(d,a=45)=>{const left=xy(-a,d),right=xy(a,d),r=d*s;return 'M '+left.join(' ')+' A '+r+' '+r+' 0 0 1 '+right.join(' ')}
-  const sector=(d,a=45)=>'M '+ox+' '+oy+' L '+xy(-a,d).join(' ')+' A '+(d*s)+' '+(d*s)+' 0 0 1 '+xy(a,d).join(' ')+' Z'
-  const base1=xy(45,field.base),base3=xy(-45,field.base),base2=xy(0,Math.SQRT2*field.base),rubber=xy(0,field.rubber)
-  const fenceLeft=xy(-45,field.fence),fenceRight=xy(45,field.fence)
-  const chosen=valid.find(p=>String(p.game_id)+'-'+p.id===selected)
+  const plotted=plays.map(p=>({p,point:calibrateSprayPoint(p)})).filter(({point})=>point)
+  const visible=plotted.filter(({point})=>inSprayViewport(point))
+  const conflicts=visible.filter(({p,point})=>hitKind(p)!=='Homerun'&&Math.abs(point.angle)<=45&&beyondReferenceFence(point))
+  const keyOf=p=>String(p.season||'')+'-'+String(p.game_id)+'-'+p.id
+  const chosen=visible.find(({p})=>keyOf(p)===selected)
   const t=key=>'url(#'+uid+key+')'
-  return <Frame eyebrow="MIJN OG / SCOUTING" heading="Hittinganalyse" title={title} subtitle="Spray chart · dames fastpitch" actions={<span className="bs-location-chip">70 M · REFERENTIEHEK</span>}>
-    <div className="bs-location-visual"><svg viewBox="0 0 520 450" role="img" aria-label="Softbaldiamant met referentiehek op 70 meter, geregistreerde slagrichtingen en indicatieve afstanden">
+  const fieldPath='M59 548 A565 565 0 0 1 1181 548 L662 970 Q620 1003 578 970 Z'
+  const fieldInner='M70 544 A554 554 0 0 1 1170 544 L655 960 Q620 990 585 960 Z'
+  return <Frame eyebrow="MIJN OG / SCOUTING" heading="Hittinganalyse" title={title} subtitle="Spray chart · KNBSB referentieprojectie" actions={<span className="bs-location-chip">70 M · REFERENTIEHEK</span>}>
+    <div className="bs-location-visual"><svg viewBox={sprayReference.viewBox} role="img" aria-label="Softbalveld met vaste projectie gereconstrueerd uit de KNBSB-spraychart; slagresultaten zijn de officiële registraties">
       <defs>
         <radialGradient id={uid+'background'}><stop stopColor="#344c35"/><stop offset="1" stopColor="#10221d"/></radialGradient>
         <radialGradient id={uid+'grass'} cx=".5" cy=".72" r=".77"><stop stopColor="#587b38"/><stop offset=".55" stopColor="#396d36"/><stop offset="1" stopColor="#234c31"/></radialGradient>
         <linearGradient id={uid+'dirt'} x2=".15" y2="1"><stop stopColor="#c2966b"/><stop offset="1" stopColor="#91603e"/></linearGradient>
-        <pattern id={uid+'stripes'} width="42" height="42" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)"><rect width="21" height="42" fill="#c5d891" opacity=".12"/></pattern>
+        <pattern id={uid+'stripes'} width="88" height="88" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)"><rect width="44" height="88" fill="#c5d891" opacity=".11"/></pattern>
+        <clipPath id={uid+'fieldclip'}><path d={fieldInner}/></clipPath>
         <filter id={uid+'grain'} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" seed="9"/><feColorMatrix type="saturate" values="0"/></filter>
       </defs>
-      <rect width="520" height="450" fill={t('background')}/>
-      {Array.from({length:36},(_,i)=>{const a=-83+i*4.75;const [x,y]=xy(a,field.fence+34+((i*19)%18));return <circle key={i} cx={x} cy={y} r={8+((i*13)%12)} fill={i%3===0?'#1b3729':'#162b23'} opacity=".65"/>})}
-      <path d={sector(field.fence+22,58)} fill="#283f30"/>
-      <path d={sector(field.fence)} fill="#b48b60"/>
-      <path d={sector(field.fence-field.track)} fill={t('grass')}/>
-      <path d={sector(field.fence-field.track)} fill={t('stripes')}/>
-      <path d={sector(field.fence-field.track)} opacity=".12" filter={t('grain')} style={{mixBlendMode:'soft-light'}}/>
-      {[100,150,200].map(d=><g key={d}><path d={arc(d)} stroke="#e6eddd" strokeOpacity=".5" strokeDasharray="4 5" strokeWidth=".8" fill="none"/><text x={ox+7} y={oy-d*s-5} fill="#f3f5ec" fontSize="10" stroke="#1b4729" strokeWidth="2" paintOrder="stroke">{Math.round(d*feetToMeters)} m</text></g>)}
-      <path d={sector(95)} fill={t('dirt')}/>
-      <path d={sector(95)} opacity=".14" filter={t('grain')} style={{mixBlendMode:'soft-light'}}/>
-      <circle cx={rubber[0]} cy={rubber[1]} r={field.circle*s} stroke="#fff4e1" strokeWidth="1.5" fill="#a77450"/>
-      <rect x={rubber[0]-1*s} y={rubber[1]-.3*s} width={2*s} height={.6*s} fill="white"/>
-      <path d={'M '+ox+' '+oy+' L '+base1.join(' ')+' L '+base2.join(' ')+' L '+base3.join(' ')+' Z'} stroke="#d4b28e" strokeWidth="1" fill="none"/>
-      <path d={'M '+fenceLeft.join(' ')+' L '+ox+' '+oy+' L '+fenceRight.join(' ')} stroke="#fff9eb" strokeWidth="1.6" fill="none"/>
-      <path d={arc(field.fence)} fill="none" stroke="#152c23" strokeWidth="8"/>
-      {Array.from({length:19},(_,i)=>-45+i*5).map(a=>{const [x,y]=xy(a,field.fence);return <circle key={a} cx={x} cy={y} r="2" fill="#8d9f8c"/>})}
-      <path d={arc(field.fence)} fill="none" stroke="#ffd368" strokeWidth="2.8"/>
-      {[fenceLeft,fenceRight].map(([x,y],i)=><g key={i}><path d={'M '+x+' '+(y+2)+' v-21'} stroke="#edc54f" strokeWidth="3.2"/><circle cx={x} cy={y-21} r="1.9" fill="#fff2a1"/></g>)}
-      {[base1,base2,base3].map(([x,y],i)=><rect key={i} x={x-3.1} y={y-3.1} width="6.2" height="6.2" fill="white" transform={'rotate(45 '+x+' '+y+')'}/>)}
-      <path d={'M '+(ox-4.8)+' '+(oy-5)+' h9.6 v5 l-4.8 4 -4.8 -4Z'} fill="white"/>
-      {[[-30,'LF'],[0,'CF'],[30,'RF']].map(([a,label])=>{const [x,y]=xy(a,183);return <text key={label} x={x} y={y} fill="#f8f9e9" opacity=".85" fontSize="15" fontWeight="800" textAnchor="middle" stroke="#24432c" strokeWidth="3" paintOrder="stroke">{label}</text>})}
-      <path d={'M260 '+(oy-field.fence*s-5)+' V'+(oy-field.fence*s-25)} stroke="#f7cf62" strokeWidth="1.2"/>
-      <rect x="181" y={oy-field.fence*s-53} width="158" height="28" rx="7" fill="#15241d" stroke="#e3b94d"/>
-      <text x="260" y={oy-field.fence*s-35} fill="#ffe1a0" fontSize="10.5" fontWeight="800" textAnchor="middle">HOMERUNHEK · 70 M</text>
-      {valid.map((p,i)=>{const conflict=distanceConflict(p),[cx,cy]=xy(Number(p.hitpull),displayDistance(p)),kind=hitKind(p),key=String(p.game_id)+'-'+p.id;return <g key={key+'-'+i}>{kind==='Homerun'&&<path d={'M '+ox+' '+oy+' L '+cx+' '+cy} stroke="#ff9b43" strokeOpacity=".7" strokeWidth="1" strokeDasharray="3 5"/>}<circle cx={cx} cy={cy} r={chosen===p?7:kind==='Homerun'?5.4:3.8} fill={hitColors[kind]} fillOpacity={conflict ? .2 : .95} stroke={conflict?hitColors[kind]:'#e1e6dd'} strokeWidth={conflict?2:1} strokeDasharray={conflict?'2 2':undefined} className="bs-location-point" onClick={()=>setSelected(key)}><title>{kind+' · '+formatDist(Number(p.hitdistance))+' · '+(p.pitcher_name||'Onbekende pitcher')+' · '+(p.pitcher_team||'Onbekende tegenstander')+(conflict?' · afwijkende bronafstand; alleen richting getoond':'')+' · '+(p.narrative||'')}</title></circle></g>})}
-      <text x="260" y="438" fill="#e8ecdf" fontSize="10" textAnchor="middle" fontWeight="650" letterSpacing="1.1">HOME PLATE</text>
+      <rect x="-20" y="-100" width="1320" height="1100" fill={t('background')}/>
+      {Array.from({length:31},(_,i)=>{const a=(-83+i*166/30)*Math.PI/180;return <circle key={i} cx={620+Math.sin(a)*610} cy={609-Math.cos(a)*610} r={13+((i*13)%21)} fill={i%3===0?'#1b3729':'#162b23'} opacity=".65"/>})}
+      <path d={fieldPath} fill="#b48b60"/>
+      <path d={fieldInner} fill={t('grass')}/>
+      <path d={fieldInner} fill={t('stripes')}/>
+      <rect x="50" y="40" width="1140" height="944" opacity=".09" filter={t('grain')} clipPath={t('fieldclip')} style={{mixBlendMode:'soft-light'}}/>
+      <path d="M358 564 A286 286 0 0 1 881 564 L620 817 Z" fill={t('dirt')}/>
+      <path d="M494 617 L583 524 Q620 548 657 524 L746 617 Q721 652 749 685 L659 776 H581 L491 685 Q519 652 494 617 Z" fill="#387a3c"/>
+      <circle cx="620" cy="656" r="30" fill="#b4865e"/>
+      <circle cx="620" cy="656" r="30" stroke="#f4e3cb" strokeWidth="2" fill="none" opacity=".7"/>
+      <rect x="609" y="653" width="22" height="6" rx="1" fill="#fdfcf3"/>
+      <path d="M120 330 L620 817 L1118 335" stroke="#fff9eb" strokeWidth="3" fill="none"/>
+      <path d="M59 548 A565 565 0 0 1 1181 548" stroke="#152c23" strokeWidth="13" fill="none"/>
+      <path d="M59 548 A565 565 0 0 1 1181 548" stroke="#ffd368" strokeWidth="5" fill="none"/>
+      {[120,1118].map((x,i)=><g key={x}><path d={'M '+x+' '+(i===0?330:335)+' v-31'} stroke="#edc54f" strokeWidth="5"/><circle cx={x} cy={i===0?299:304} r="3" fill="#fff2a1"/></g>)}
+      {[[451,648],[619,482],[789,648]].map(([x,y],i)=><rect key={i} x={x-8} y={y-8} width="16" height="16" rx="1" fill="white" transform={'rotate(45 '+x+' '+y+')'}/>)}
+      <path d="M570 777 H670 V828 L620 879 L570 828 Z" fill="#b58a61"/>
+      <path d="M609 807 H631 V817 L620 828 L609 817 Z" fill="#fff"/>
+      <path d="M585 797 H607 V831 H585 Z M633 797 H655 V831 H633 Z M607 831 H633 V850 H607 Z" fill="none" stroke="#fff9eb" strokeWidth="2.5"/>
+      {[[270,230,'LF'],[620,135,'CF'],[970,230,'RF']].map(([x,y,label])=><text key={label} x={x} y={y} fill="#f8f9e9" opacity=".68" fontSize="27" fontWeight="800" textAnchor="middle" stroke="#24432c" strokeWidth="5" paintOrder="stroke">{label}</text>)}
+      <path d="M620 40 V6" stroke="#f7cf62" strokeWidth="2.5"/>
+      <rect x="472" y="-36" width="296" height="42" rx="11" fill="#15241d" stroke="#e3b94d" strokeWidth="2"/>
+      <text x="620" y="-9" fill="#ffe1a0" fontSize="20" fontWeight="800" textAnchor="middle">HOMERUNHEK · 70 M</text>
+      {visible.map(({p,point},i)=>{const {x:cx,y:cy}=point,kind=hitKind(p),key=keyOf(p),conflict=kind!=='Homerun'&&Math.abs(point.angle)<=45&&beyondReferenceFence(point),active=chosen?.p===p;return <g key={key+'-'+i}>
+        {conflict&&<circle cx={cx} cy={cy} r="17" stroke="#ffd368" strokeWidth="2.5" strokeDasharray="4 3" fill="none"/>}
+        <circle cx={cx} cy={cy} r={active?14:11} fill={hitColors[kind]} fillOpacity=".97" stroke={active?'#ffb16b':'#f8fafc'} strokeWidth={active?4:2.5} className="bs-location-point" tabIndex={0} role="button" aria-label={kind+' tegen '+(p.pitcher_name||'onbekende pitcher')+' op '+eventDate(p)} onClick={()=>setSelected(key)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(key)}}}><title>{kind+' · '+(p.pitcher_name||'Onbekende pitcher')+' · '+(p.pitcher_team||'Onbekende tegenstander')+' · '+(p.narrative||'')}</title></circle>
+      </g>})}
+      <text x="620" y="921" fill="#e8ecdf" fontSize="19" textAnchor="middle" fontWeight="650" letterSpacing="2">HOME PLATE</text>
     </svg></div>
-    <Legend colors={hitColors}/>
-    <KPIs items={[[ 'Contactacties',plays.length ],['Hits',count(plays,p=>Number(p.h)>0||Number(p.homerun)>0)],['Homeruns',count(plays,p=>Number(p.homerun)>0)],['Verste bronafstand*',longest?formatDist(longest):'—']]}/>
-    {chosen&&<div className="bs-location-detail"><strong>{hitKind(chosen)} · {formatDist(Number(chosen.hitdistance))} · inning {chosen.inning??'—'}</strong><span>Tegenstander: {opponent(chosen,'batter')} · {eventDate(chosen)}</span><span>Pitcher: {chosen.pitcher_name||'Onbekend'} ({handLabel(chosen.pitcher_throws)})</span><span>Bronafstand {chosen.hitdistance} · richting {chosen.hitpull}{distanceConflict(chosen)?' · afwijkende afstand, alleen richting aan hek weergegeven':''}</span><span>{chosen.narrative||'Geen wedstrijdomschrijving.'}</span></div>}
-    <div className="bs-location-note">{valid.length} / {plays.length} contactacties met richting en afstand. * Afstanden voorlopig omgerekend alsof de bron feet gebruikt. Geregistreerde schattingen, geen gemeten landingspunten. Hek op 70 m als referentie. {conflicts>0?conflicts+' niet-HR met bronafstand buiten het hek: open gestippelde markering aan het hek toont uitsluitend de richting, niet de afstand. ':''} Officiële slagresultaten blijven intact; veldafmetingen kunnen per locatie verschillen.</div>
+    <div className="bs-location-legend">{Object.entries(hitColors).map(([label,color])=><button type="button" key={label} aria-pressed={hitResult===label} onClick={()=>onHitResult?.(hitResult===label?'all':label)} style={{display:'inline-flex',alignItems:'center',gap:5,background:hitResult===label?'#ffffff20':'transparent',border:'1px solid '+(hitResult===label?'#ff9b50':'transparent'),borderRadius:999,padding:'4px 6px',color:'#e7e9e6',fontSize:10}}><i style={{background:color}}/>{label}</button>)}</div>
+    <KPIs items={[[ 'Contactacties',plays.length ],['Hits',count(plays,p=>Number(p.h)>0||Number(p.homerun)>0)],['Homeruns',count(plays,p=>Number(p.homerun)>0)],['Op kaart',visible.length]]}/>
+    {chosen&&<div className="bs-location-detail"><strong>{hitKind(chosen.p)} · inning {chosen.p.inning??'—'}</strong><span>Tegenstander: {opponent(chosen.p,'batter')} · {eventDate(chosen.p)}</span><span>Pitcher: {chosen.p.pitcher_name||'Onbekend'} ({handLabel(chosen.p.pitcher_throws)})</span><span>Bronafstand {chosen.point.distance} · richting {chosen.point.angle}° · contacttype {chosen.p.hittype??'onbekend'}</span><span>{chosen.p.narrative||'Geen wedstrijdomschrijving.'}</span></div>}
+    <div className="bs-location-note">{visible.length} / {plays.length} contactacties op de kaart. Vaste projectie gereconstrueerd uit de KNBSB-referentie (Annick Jansen, reguliere competitie 2026). Bronafstanden zijn niet bewezen fysieke meters. Geen kunstmatige verplaatsing van slagpunten. {conflicts.length>0?conflicts.length+' niet-HR buiten het referentiehek (gele ring); officieel resultaat blijft intact. ':''}{plotted.length>visible.length?(plotted.length-visible.length)+' punten buiten het vaste kaartbereik.':''}</div>
   </Frame>
 }
