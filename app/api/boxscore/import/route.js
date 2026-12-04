@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { validCompetition, validId, fetchSource, finalGames, summarizeGame, readablePlays, BoxscoreError } from '../../../../lib/boxscore-import.mjs'
 
+import { compactGame } from '../../../../lib/boxscore-competition.mjs'
+
 export const runtime = 'nodejs'
 export const maxDuration = 40
 export const dynamic = 'force-dynamic'
@@ -42,6 +44,19 @@ export async function GET(request) {
     const q=new URL(request.url).searchParams
     const competition=q.get('competition')
     if(!validCompetition(competition)) throw new BoxscoreError('Ongeldig seizoen.',400)
+    // Compact, paginated official boxscore statistics; admin-only and read-only.
+    // Keep requests small, and don't return raw player objects or play-by-play.
+    if(q.has('analysis')) {
+      const offset=Number(q.get('offset')||0), size=20
+      if(q.get('analysis')!=='competition'||q.has('player')||q.has('game')||!Number.isInteger(offset)||offset<0||offset>10000||offset%size!==0) throw new BoxscoreError('Ongeldige analysepagina.',400)
+      const rows=checked(await db.from('boxscore_games')
+        .select('game_id,game_date,phase,home_team,away_team,home_runs,away_runs,box_score:raw->boxScore,game_data:raw->gameData')
+        .eq('competition',competition).order('game_id').range(offset,offset+size-1))
+      let games
+      try { games=rows.map(compactGame) }
+      catch(e) { throw new BoxscoreError(e.message||'Boxscore-statistieken ontbreken.',422) }
+      return reply({competition,games,nextOffset:rows.length===size?offset+size:null})
+    }
     // Read-only, admin-authorized scouting data from stored Boxscore games.
     // No requests to the external source and no changes to any database rows.
     if(q.has('player')) {
