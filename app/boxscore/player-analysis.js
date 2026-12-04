@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { battingTotals } from '../../lib/boxscore-import.mjs'
 import PerformanceTrend from './performance-trend'
+import { PitchMap, SprayMap } from './location-charts'
 
 const fmt=v=>v==null?'—':v.toFixed(3).replace(/^0/,'')
 const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
@@ -25,59 +26,6 @@ function pitchDomain(plays) {
   let x=60,y=70
   for(const p of plays.filter(locatedPitch)){x=Math.max(x,Math.abs(Number(p.pitchoutside)));y=Math.max(y,Number(p.pitchheight))}
   return {x:Math.ceil(x/10)*10,y:Math.ceil(y/10)*10}
-}
-function pitchGrid(plays,domain) {
-  const valid=plays.filter(locatedPitch)
-  const cols=12, rows=7, cells=Array.from({length:rows*cols},()=>0)
-  for(const p of valid){
-    const c=Math.min(cols-1,Math.max(0,Math.floor((Number(p.pitchoutside)+domain.x)/(2*domain.x)*cols)))
-    const r=Math.min(rows-1,Math.max(0,Math.floor((domain.y-Number(p.pitchheight))/domain.y*rows)))
-    cells[r*cols+c]++
-  }
-  return {valid,cols,rows,cells}
-}
-function PitchMap({plays,domain,title}) {
-  const {valid,cols,rows,cells}=pitchGrid(plays,domain)
-  const W=360,H=288,x0=45,y0=20,w=292,h=215,cw=w/cols,ch=h/rows
-  return <div className="bs-chart-card">
-    <strong>{title}</strong>
-    <p style={{fontSize:12,margin:'6px 0'}}>{valid.length} / {plays.length} pitches met bruikbare locatie</p>
-    {!valid.length?<p>Geen locatiegegevens in deze selectie.</p>:<svg role="img" aria-label="Pitchlocaties, heatmap van geregistreerde broncoördinaten" viewBox={'0 0 '+W+' '+H} style={{width:'100%',maxHeight:310,display:'block'}}>
-      <rect x={x0} y={y0} width={w} height={h} rx="2" fill="#f7f5f2" stroke="#b8b2aa"/>
-      {cells.map((n,i)=>{const share=n/valid.length;const col=i%cols,row=Math.floor(i/cols);return <g key={i}><rect x={x0+col*cw} y={y0+row*ch} width={cw} height={ch} fill={n?'#d95712':'#f7f5f2'} fillOpacity={n?Math.min(1,.12+.88*share/.12):1} stroke="#e8e4df" strokeWidth=".6"><title>{n} pitches ({pct(n,valid.length)} van bekende locaties)</title></rect>{n>0&&<text x={x0+(col+.5)*cw} y={y0+(row+.62)*ch} fontSize="9" textAnchor="middle" fill={share>.07?'#171717':'#343434'}>{n}</text>}</g>})}
-      <line x1={x0+w/2} x2={x0+w/2} y1={y0} y2={y0+h} stroke="#64748b" strokeDasharray="3 3"/>
-      {[-1,-.5,0,.5,1].map(f=><text key={f} x={x0+(f+1)*w/2} y={y0+h+14} textAnchor="middle" fontSize="10" fill="currentColor">{Math.round(f*domain.x)}</text>)}
-      {[0,.25,.5,.75,1].map(f=><text key={f} x={x0-6} y={y0+(1-f)*h+3} textAnchor="end" fontSize="10" fill="currentColor">{Math.round(f*domain.y)}</text>)}
-      <text x={x0+w/2} y={H-9} textAnchor="middle" fontSize="11" fill="currentColor">Horizontale bronwaarde</text>
-      <text transform="translate(11 127) rotate(-90)" textAnchor="middle" fontSize="11" fill="currentColor">Hoogtebronwaarde</text>
-    </svg>}
-    <small>Donkerder = groter aandeel van de bekende locaties (schaal 0–12%+). Geen gekalibreerde strikezone.</small>
-  </div>
-}
-function SprayMap({plays,maxDistance,title}) {
-  const valid=plays.filter(locatedHit)
-  const origin={x:180,y:252},radius=190
-  const xy=(angle,d)=>{const a=angle*Math.PI/180,r=d/maxDistance*radius;return [origin.x+Math.sin(a)*r,origin.y-Math.cos(a)*r]}
-  const arc=(angle,d)=>{const a=xy(-angle,d),b=xy(angle,d);return 'M '+a.join(' ')+' A '+(d/maxDistance*radius)+' '+(d/maxDistance*radius)+' 0 0 1 '+b.join(' ')}
-  const left=xy(-45,maxDistance),right=xy(45,maxDistance)
-  const base=radius*.29
-  const diamond=origin.x+','+origin.y+' '+(origin.x-base/Math.sqrt(2))+','+(origin.y-base/Math.sqrt(2))+' '+origin.x+','+(origin.y-base*Math.sqrt(2))+' '+(origin.x+base/Math.sqrt(2))+','+(origin.y-base/Math.sqrt(2))
-  return <div className="bs-chart-card">
-    <strong>{title}</strong>
-    <p style={{fontSize:12,margin:'6px 0'}}>{valid.length} / {plays.length} contactacties met bruikbare richting en afstand</p>
-    {!valid.length?<p>Geen slaglocaties in deze selectie.</p>:<svg role="img" aria-label="Indicatieve spray chart op basis van bronrichting en bronafstand" viewBox="0 0 360 285" style={{width:'100%',maxHeight:310,display:'block'}}>
-      <path d={'M '+origin.x+' '+origin.y+' L '+left.join(' ')+' A '+radius+' '+radius+' 0 0 1 '+right.join(' ')+' Z'} fill="#dcfce7" stroke="#86a789"/>
-      {[.33,.66,1].map(f=><g key={f}><path d={arc(45,maxDistance*f)} fill="none" stroke="#86a789" strokeDasharray="4 3"/><text x={origin.x+5} y={origin.y-radius*f-4} fontSize="10" fill="#166534">{Math.round(maxDistance*f)}</text></g>)}
-      <polygon points={diamond} fill="#f0d7b6" stroke="#a16207" strokeWidth="1.2"/>
-      <line x1={origin.x} y1={origin.y} x2={left[0]} y2={left[1]} stroke="#64748b"/>
-      <line x1={origin.x} y1={origin.y} x2={right[0]} y2={right[1]} stroke="#64748b"/>
-      <text x="64" y="46" fontSize="12" textAnchor="middle" fill="currentColor">LF</text><text x="180" y="40" fontSize="12" textAnchor="middle" fill="currentColor">CF</text><text x="296" y="46" fontSize="12" textAnchor="middle" fill="currentColor">RF</text>
-      {valid.map((p,i)=>{const [cx,cy]=xy(Number(p.hitpull),Number(p.hitdistance));const kind=resultOf(p);return <circle key={String(p.game_id)+'-'+p.id+'-'+i} cx={cx} cy={cy} r={kind==='HR'?4.5:3.3} fill={hitColors[kind]} fillOpacity=".75" stroke="#fff" strokeWidth=".55"><title>{kind+' · richting '+p.hitpull+' · afstand '+p.hitdistance+' · launch '+(num(p.hitlaunch)>0?p.hitlaunch:'onbekend/0')+' · '+(p.narrative||'')}</title></circle>})}
-      <text x="180" y="274" textAnchor="middle" fontSize="10" fill="currentColor">Home plate · afstanden in bronwaarden</text>
-    </svg>}
-    <div className="bs-legend">{Object.entries(hitColors).map(([k,c])=><span key={k}><span style={{color:c}}>●</span> {k}</span>)}</div>
-    <small>Indicatieve ligging; geen gemeten landingspunten. Links/rechts vanuit home plate.</small>
-  </div>
 }
 export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) {
   const [query,setQuery]=useState('')
@@ -144,6 +92,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
   const hitFiltered=hitEvents.filter(p=>(hitType==='all'||String(p.hittype??0)===hitType)&&(hitResult==='all'||resultOf(p)===hitResult))
   const domain=pitchDomain(pitchEvents)
   const maxDistance=Math.max(330,Math.ceil(Math.max(0,...hitEvents.filter(locatedHit).map(p=>Number(p.hitdistance)))/50)*50)
+  const maxLateral=Math.max(160,...hitEvents.filter(locatedHit).map(p=>Math.abs(Math.sin(Number(p.hitpull)*Math.PI/180)*Number(p.hitdistance))))
   const chartYears=compare?seasons.filter(y=>activeLocations?.byYear[y]):[year]
   const bySeason=(rows,y)=>rows.filter(p=>y==='all'||p.season===y)
   const coverage=seasons.map(y=>{const p=bySeason(pitchFiltered,y),h=bySeason(hitFiltered,y),pl=p.filter(locatedPitch),hl=h.filter(locatedHit),launch=hl.filter(v=>num(v.hitlaunch)>0);return {y,p,h,pl,hl,launch}})
@@ -167,7 +116,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
       <p>{currentRows.length} geïmporteerde wedstrijden in selectie. Een onvolledig seizoen is geen volledig jaartotaal.</p>
       <Table headers={['PA','AB','H','BB','SO','HR','SB','AVG','OBP','SLG','K%','BB%']} rows={[[total.pa,total.ab,total.h,total.bb,total.so,total.hr,total.sb,fmt(total.avg),fmt(total.obp),fmt(total.slg),pct(total.so,total.pa),pct(total.bb,total.pa)]]}/>
       <PerformanceTrend trend={trend} year={year}/>
-      <div className="bs-section-header"><div><p className="eyebrow orange">Wedstrijdanalyse</p><h3>Locatieanalyse</h3><p>Pitchpatronen en contactverdeling vanuit de opgeslagen Boxscore-data.</p></div><button className="secondary bs-button" disabled={loading} onClick={()=>loadLocations(player)}>{loading?'Locaties laden…':'Locaties vernieuwen'}</button></div>
+      <div className="bs-section-header"><div><p className="eyebrow orange">Wedstrijdanalyse</p><h3>Locatieanalyse</h3><p>Geregistreerde pitchuitkomsten en indicatieve slaglocaties vanuit de opgeslagen Boxscore-data.</p></div><button className="secondary bs-button" disabled={loading} onClick={()=>loadLocations(player)}>{loading?'Locaties laden…':'Locaties vernieuwen'}</button></div>
       {loading&&<p role="status">Pitch- en slaggegevens uit de opgeslagen wedstrijden laden…</p>}
       {activeLocations&&<>
         {activeLocations.errors.length>0&&<p role="alert" className="notice error">Niet alle seizoenen konden worden geladen: {activeLocations.errors.join('; ')}.</p>}
@@ -180,10 +129,10 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
         <div className="bs-map-section"><h4>Spray chart</h4>
         <div className="bs-fields"><label>Contacttype <select className="bs-select" value={hitType} onChange={e=>setHitType(e.target.value)}><option value="all">Alle contacttypes</option>{[...new Set(hitEvents.map(p=>String(p.hittype??0)))].sort().map(k=><option key={k} value={k}>{typeLabels[k]||'Typecode '+k}</option>)}</select></label>
         <label>Resultaat <select className="bs-select" value={hitResult} onChange={e=>setHitResult(e.target.value)}><option value="all">Alle resultaten</option>{Object.keys(hitColors).map(k=><option key={k}>{k}</option>)}</select></label></div>
-        <div className="bs-map-grid">{chartYears.map(y=><SprayMap key={y} plays={bySeason(hitFiltered,y)} maxDistance={maxDistance} title={y==='all'?'Alle seizoenen':y.slice(2)}/>)}</div></div></div>
+        <div className="bs-map-grid">{chartYears.map(y=><SprayMap key={y} plays={bySeason(hitFiltered,y)} maxDistance={maxDistance} maxLateral={maxLateral} title={y==='all'?'Alle seizoenen':y.slice(2)}/>)}</div></div></div>
         <h4>Locatietrends per jaar</h4>
-        <p>Percentages worden berekend over acties met bekende locatie, met de huidige fase- en resultaatfilters. Richtingszones: links &lt; −15, midden −15 t/m +15, rechts &gt; +15. De hoogte- en afstandwaarden blijven in bron-eenheden.</p>
-        <Table headers={['Seizoen','Pitches bekend / totaal','Gem. hoogtecode','Gem. horizontale code','Contact bekend / totaal','Links','Midden','Rechts','Gem. afstand','Gem. launch (>0)']} rows={coverage.map(t=>{const average=(a,k)=>a.length?(a.reduce((s,p)=>s+Number(p[k]),0)/a.length).toFixed(1):'—';return activeLocations.byYear[t.y]?[t.y.slice(2),t.pl.length+' / '+t.p.length,average(t.pl,'pitchheight'),average(t.pl,'pitchoutside'),t.hl.length+' / '+t.h.length,pct(t.hl.filter(p=>Number(p.hitpull)<-15).length,t.hl.length),pct(t.hl.filter(p=>Math.abs(Number(p.hitpull))<=15).length,t.hl.length),pct(t.hl.filter(p=>Number(p.hitpull)>15).length,t.hl.length),average(t.hl,'hitdistance'),average(t.launch,'hitlaunch')]:[t.y.slice(2),activeLocations.errors.some(e=>e.startsWith(t.y.slice(2)+':'))?'Niet geladen':'Geen data',...Array(8).fill('—')]})}/>
+        <p>Slagrichting is gebaseerd op geregistreerde acties met bekende richting en afstand. Richtingszones: links &lt; −15, midden −15 t/m +15, rechts &gt; +15. Pitchcodes worden hieronder uitsluitend als technische brondata getoond; ze geven geen betrouwbare echte werplocaties aan.</p>
+        <details><summary>Technische brondata en datadekking</summary><Table headers={['Seizoen','Pitchcodes bekend / totaal','Gem. hoogtecode','Gem. horizontale code','Contact bekend / totaal','Links','Midden','Rechts','Gem. bronafstand','Gem. launch (>0)']} rows={coverage.map(t=>{const average=(a,k)=>a.length?(a.reduce((s,p)=>s+Number(p[k]),0)/a.length).toFixed(1):'—';return activeLocations.byYear[t.y]?[t.y.slice(2),t.pl.length+' / '+t.p.length,average(t.pl,'pitchheight'),average(t.pl,'pitchoutside'),t.hl.length+' / '+t.h.length,pct(t.hl.filter(p=>Number(p.hitpull)<-15).length,t.hl.length),pct(t.hl.filter(p=>Math.abs(Number(p.hitpull))<=15).length,t.hl.length),pct(t.hl.filter(p=>Number(p.hitpull)>15).length,t.hl.length),average(t.hl,'hitdistance'),average(t.launch,'hitlaunch')]:[t.y.slice(2),activeLocations.errors.some(e=>e.startsWith(t.y.slice(2)+':'))?'Niet geladen':'Geen data',...Array(8).fill('—')]})}/></details>
         <Table headers={['Seizoen','Contactacties','Grondbal (1)','Line drive (2)','Fly ball (3)','Pop-up (4)','Overig/onbekend']} rows={coverage.map(t=>activeLocations.byYear[t.y]?[t.y.slice(2),t.h.length,...[1,2,3,4].map(k=>pct(t.h.filter(p=>Number(p.hittype)===k).length,t.h.length)),pct(t.h.filter(p=>![1,2,3,4].includes(Number(p.hittype))).length,t.h.length)]:[t.y.slice(2),'Geen data',...Array(5).fill('—')])}/>
       </>}
       <h4>Wedstrijden in selectie</h4>
