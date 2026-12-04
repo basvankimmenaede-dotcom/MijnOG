@@ -3,14 +3,16 @@
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import PlayerAnalysis from './player-analysis'
+import CompetitionAnalysis from './competition-analysis'
 import './boxscore.css'
 
 const SEASONS=[2024,2025,2026,2027].map(y=>'sb'+y)
+const analysisViews=['teams','pitchers','catchers','runners']
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 function Table({headers,rows}) {return <div className="bs-table-wrap"><table className="bs-table"><thead><tr>{headers.map((h,i)=><th scope="col" key={i}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>}
 function NavIcon({name}) {
-  const paths={scouting:<><path d="M3 19V5M3 19h18"/><path d="m6 15 4-5 4 3 6-7"/><path d="M16 6h4v4"/></>,games:<><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18M8 15h2m4 0h2"/></>,import:<><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></>}
+  const paths={teams:<><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></>,pitchers:<><circle cx="12" cy="12" r="9"/><path d="M5 6c5 3 5 9 0 12M19 6c-5 3-5 9 0 12"/></>,catchers:<><path d="M12 3 3 7v5c0 5 4 8 9 10 5-2 9-5 9-10V7zM8 12l3 3 5-5"/></>,runners:<><path d="M3 18h6l4-7 3 4h5M7 6l5 2 4-2m-5 5-5 2H3"/><circle cx="14" cy="3" r="1.5"/></>,scouting:<><path d="M3 19V5M3 19h18"/><path d="m6 15 4-5 4 3 6-7"/><path d="M16 6h4v4"/></>,games:<><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18M8 15h2m4 0h2"/></>,import:<><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></>}
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }
 
@@ -29,10 +31,10 @@ export default function BoxscorePage() {
   const [limit,setLimit]=useState(3)
   const [consent,setConsent]=useState(false)
   const stop=useRef(false), running=useRef(false), nextFetch=useRef(0)
-  async function api(body=null, game=null, season=competition, playerId=null) {
+  async function api(body=null, game=null, season=competition, playerId=null, analysisOffset=null) {
     const {data}=await supabase.auth.getSession()
     if(!data?.session?.access_token) throw new Error('Log eerst in op MijnOG op deze preview.')
-    const url='/api/boxscore/import?competition='+season+(game?'&game='+game:'')+(playerId?'&player='+playerId:'')
+    const url='/api/boxscore/import?competition='+season+(game?'&game='+game:'')+(playerId?'&player='+playerId:'')+(analysisOffset!==null?'&analysis=competition&offset='+analysisOffset:'')
     const response=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify({...body,competition:season})}:{}),signal:AbortSignal.timeout(48000)})
     const result=await response.json()
     if(!response.ok) throw Object.assign(new Error(result.error||'HTTP '+response.status),{status:response.status})
@@ -109,7 +111,7 @@ export default function BoxscorePage() {
         <button className="secondary bs-button" disabled={busy} onClick={()=>task(()=>refresh())}>{busy?'Bezig…':'Gegevens vernieuwen'}</button>
       </div>
       <nav className="bs-nav" aria-label="Boxscore navigatie">
-        {[['scouting','Scouting'],['games','Wedstrijden'],['import','Importbeheer']].map(([key,label])=><button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>setView(key)}><NavIcon name={key}/>{label}</button>)}
+        {[['scouting','Speelsters'],['teams','Teams'],['pitchers','Pitchers'],['catchers','Catchers'],['runners','Loopspel'],['games','Wedstrijden'],['import','Importbeheer']].map(([key,label])=><button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>setView(key)}><NavIcon name={key}/>{label}</button>)}
       </nav>
       {(busy||status||error)&&<div className="bs-notices">
         {busy&&<p className="subtle-loading" role="status">{status||'Gegevens laden…'}</p>}
@@ -118,6 +120,7 @@ export default function BoxscorePage() {
         {busy&&view!=='import'&&<button className="secondary bs-button" onClick={()=>{stop.current=true;setStatus('Stop na huidige actie…')}}>Stop lopende actie</button>}
       </div>}
       <section className="bs-panel" hidden={view!=='scouting'}><PlayerAnalysis seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
+      <section className="bs-panel" hidden={!analysisViews.includes(view)}><CompetitionAnalysis view={view} seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
       <section className="bs-panel" hidden={view!=='import'}>
         <div className="bs-section-header"><div><p className="eyebrow orange">Databeheer</p><h2>Wedstrijden importeren</h2><p>Alleen voor beheerders. Boxscore-data blijft gescheiden van iScore.</p></div></div>
         <div className="bs-fields">{seasonField}</div>
