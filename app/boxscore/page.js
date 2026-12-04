@@ -32,7 +32,7 @@ export default function BoxscorePage() {
     const url='/api/boxscore/import?competition='+season+(game?'&game='+game:'')
     const response=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify({...body,competition:season})}:{}),signal:AbortSignal.timeout(48000)})
     const result=await response.json()
-    if(!response.ok) throw new Error(result.error||'HTTP '+response.status)
+    if(!response.ok) throw Object.assign(new Error(result.error||'HTTP '+response.status),{status:response.status})
     return result
   }
   async function task(fn) {
@@ -42,7 +42,18 @@ export default function BoxscorePage() {
     finally{setBusy(false);running.current=false}
   }
   async function refresh(season=competition) {const s=await api(null,null,season);setState(s);return s}
-  async function waitForFetch(){await delay(Math.max(0,nextFetch.current-Date.now()));nextFetch.current=Date.now()+5200}
+  async function sourceAction(body){
+    // Pace from completion, not browser request start. The database gate remains authoritative.
+    for(let attempt=0;attempt<3;attempt++){
+      await delay(Math.max(0,nextFetch.current-Date.now()))
+      if(stop.current)return null
+      try{return await api(body)}catch(e){
+        // Retry only our own database gate rejection, never an upstream Boxscore failure.
+        if(e.status!==429||!e.message.startsWith('Wacht minimaal vijf seconden tussen Boxscore-verzoeken.')||attempt===2)throw e
+        setStatus('Boxscore-limiet bereikt. Automatisch opnieuw proberen…')
+      }finally{nextFetch.current=Date.now()+5500}
+    }
+  }
   const schedule=state?.schedule||[]
   const imported=state?.imported||[]
   const importedIds=new Set(imported.map(g=>g.game_id))
@@ -57,7 +68,7 @@ export default function BoxscorePage() {
   const selected=playerMap.get(Number(player))
   const playerRows=selected?visible.flatMap(g=>(g.players||[]).filter(p=>p.id===selected.id).map(p=>({...p,game:g}))):[]
   const totals=battingTotals(playerRows)
-  async function loadSchedule(){await task(async()=>{if(!consent)throw new Error('Bevestig eerst toegestaan API-gebruik.');await waitForFetch();await api({action:'schedule'});await refresh();setStatus('Wedstrijdschema opgeslagen.')})}
+  async function loadSchedule(){await task(async()=>{if(!consent)throw new Error('Bevestig eerst toegestaan API-gebruik.');const res=await sourceAction({action:'schedule'});if(!res){setStatus('Import gestopt.');return}await refresh();setStatus('Wedstrijdschema opgeslagen.')})}
   async function runImport(){
     await task(async()=>{
       if(!consent)throw new Error('Bevestig eerst toegestaan API-gebruik.')
@@ -65,10 +76,9 @@ export default function BoxscorePage() {
       let count=0
       for(const g of queue){
         if(stop.current)break
-        await waitForFetch()
-        if(stop.current)break
         setStatus('Import '+(count+1)+' / '+queue.length+' — '+g.home_team+' / '+g.away_team)
-        const res=await api({action:'import',gameId:g.game_id})
+        const res=await sourceAction({action:'import',gameId:g.game_id})
+        if(!res)break
         setState(old=>({...old,imported:[...old.imported.filter(x=>x.game_id!==res.game.game_id),res.game]}))
         count++
       }
@@ -96,7 +106,7 @@ export default function BoxscorePage() {
         <label>Aantal per run <select style={control} value={limit} disabled={busy} onChange={e=>setLimit(Number(e.target.value))}>{[1,3,10,25,200].map(x=><option key={x} value={x}>{x===200?'Max. 200':x}</option>)}</select></label>
         <button style={control} disabled={busy||!pending.length||!consent} onClick={runImport}>Start / hervat import</button>
         {busy&&<button style={control} onClick={()=>{stop.current=true;setStatus('Stop na huidige wedstrijd…')}}>Stop import</button>}
-        <p>Laat dit tabblad open. Minimaal vijf seconden tussen verzoeken. Bij een fout stopt de import; opgeslagen wedstrijden blijven behouden.</p>
+        <p>Laat dit tabblad open. Na elk verzoek wacht de import minimaal 5,5 seconden. Bij een tijdelijke interne limiet probeert hij automatisch opnieuw. Bij andere fouten stopt de import; opgeslagen wedstrijden blijven behouden.</p>
       </>}
       {status&&<p role="status">{status}</p>}{error&&<p role="alert" style={{color:'#b91c1c'}}>{error}</p>}
     </section>
