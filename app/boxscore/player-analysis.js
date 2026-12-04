@@ -142,7 +142,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
     {hasData&&!selected&&<div className="bs-empty"><h3>Kies een speelster</h3>{!reportMode&&<p>Bekijk slagstatistieken, meerjarige trends, pitchlocaties en spray charts.</p>}</div>}
     {selected&&<>
       <div className="bs-player-header"><div>{!reportMode&&<p className="eyebrow">Scoutingprofiel</p>}<h3>{selected.name}</h3><p>{currentRows.length} wedstrijden · {year==='all'?'Alle seizoenen':year.slice(2)}{phase?' · '+phase:''}</p></div>
-        <div className="bs-kpis">{[['AVG',fmt(total.avg)],['OBP',fmt(total.obp)],['SLG',fmt(total.slg)],['PA',total.pa]].map(([label,value])=><div className="bs-kpi" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+        <div className="bs-kpis">{[['PA',total.pa],['AVG',fmt(total.avg)],['OBP',fmt(total.obp)],['SLG',fmt(total.slg)]].map(([label,value])=><div className="bs-kpi" key={label} data-stat={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
       </div>
       {selected.ambiguous?<p role="status">Identiteit controleren: dezelfde naam komt meerdere keren in één seizoen voor, of de naam bij dit bron-ID wisselt. Deze profielen zijn niet automatisch samengevoegd.</p>:!reportMode&&selected.seasons.size>1&&<p>{selected.seasons.size} seizoenen gekoppeld op volledige naam, onafhankelijk van club en Boxscore-ID.</p>}
       <div className="bs-fields"><label>Seizoen <select className="bs-select" value={year} onChange={e=>{setYear(e.target.value);setCompare(false);setAgainst('all');setOpponent('all')}}><option value="all">Alle seizoenen</option>{seasons.map(y=><option key={y} value={y}>{y.slice(2)}</option>)}</select></label>

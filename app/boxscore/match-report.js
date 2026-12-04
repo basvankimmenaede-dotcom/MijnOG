@@ -25,7 +25,7 @@ export default function MatchReport({rows,events,loaded,complete,matchupLabel}){
   const situationRows=splits.rows.map(r=>[r.label,r.pa,r.ab,r.h,fmt(r.avg),fmt(r.obp),fmt(r.slg),r.hr,r.rbi,pct(r.so,r.pa)])
   return <div className="bs-match-report">
     <h3>Loopspel · seizoen/fase</h3>
-    <div className="bs-coverage"><Metric label="Stolen bases" value={total.sb}/><Metric label="Caught stealing" value={total.cs}/><Metric label="Stealpogingen" value={total.sb+total.cs}/><Metric label="SB%" value={pct(total.sb,total.sb+total.cs)}/></div>
+    <div className="bs-coverage"><Metric label="Stealpogingen" value={total.sb+total.cs}/><Metric label="SB" value={total.sb}/><Metric label="CS" value={total.cs}/><Metric label="SB%" value={pct(total.sb,total.sb+total.cs)}/></div>
     <div className="bs-report-block">
       <div className="bs-section-header"><div><h3>Vorm · afgelopen 21 dagen</h3></div></div>
       <div className="bs-fields"><label>Peildatum<input className="bs-input" type="date" value={end} onChange={e=>setEndOverride(e.target.value)}/></label><div className="bs-actions"><button className="secondary bs-button" onClick={()=>setEndOverride('')}>Laatste wedstrijd</button><button className="secondary bs-button" onClick={()=>{const d=new Date();setEndOverride(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}}>Vandaag</button></div></div>

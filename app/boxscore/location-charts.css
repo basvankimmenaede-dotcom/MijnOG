@@ -55,3 +55,17 @@
 
 /* Keep the metric row and any selected event detail clear of the card edge. */
 .bs-location-card { padding-bottom:7px; }
+
+/* Match the outer card heights when the two analysis charts sit side by side.
+   The SVGs keep their own aspect ratios; selecting a play can grow the shared row. */
+@media (min-width:761px) {
+  .bs-maps.bs-side-by-side { align-items:stretch; }
+  .bs-maps.bs-side-by-side > .bs-map-section { align-content:stretch; grid-template-rows:auto auto 1fr; }
+  .bs-maps.bs-side-by-side > .bs-map-section > .bs-map-grid { align-items:stretch; }
+  .bs-maps.bs-side-by-side > .bs-map-section > .bs-map-grid > .bs-location-card { align-self:stretch; }
+  .bs-prep .bs-maps.bs-side-by-side > .bs-map-section { grid-template-rows:1fr; }
+  @supports (grid-template-rows:subgrid) {
+    .bs-maps.bs-side-by-side:not(.bs-prep .bs-maps) { grid-template-rows:auto auto 1fr; }
+    .bs-maps.bs-side-by-side:not(.bs-prep .bs-maps) > .bs-map-section { grid-row:1 / span 3; grid-template-rows:subgrid; }
+  }
+}

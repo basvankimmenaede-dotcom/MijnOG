@@ -58,7 +58,7 @@
 .bs-kpi { border: 1px solid #ffffff25; background: #ffffff0a; border-radius: 11px; padding: 12px; display: grid; gap: 4px; min-width: 0; }
 .bs-kpi span { color: #c9c4bf; font-size: 11px; font-weight: 750; }
 .bs-player-header .bs-kpi strong { color: white; font-family: "Barlow Condensed",Inter,sans-serif; font-size: clamp(26px,4vw,36px); line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; }
-.bs-kpi:first-child strong { color: #ff9a59; }
+.bs-player-header .bs-kpi[data-stat="AVG"] strong { color: #ff9a59; }
 .bs-chart-card { background: white; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-card,14px); min-width: 0; padding: 16px; display: grid; gap: 7px; align-content: start; }
 .bs-chart-card > strong { font-size: 14px; }
 .bs-chart-card small { color: var(--muted); font-size: 11px; line-height: 1.5; }
