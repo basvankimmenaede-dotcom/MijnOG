@@ -7,7 +7,7 @@ import PerformanceTrend from './performance-trend'
 import MatchReport from './match-report'
 import {pitchOutcome,pitchOutcomeColors} from '../../lib/boxscore-match-report.mjs'
 import { PitchMap, SprayMap } from './location-charts'
-import { classifyContact as resultOf, contactColors as hitColors, selectMatchup } from '../../lib/boxscore-scouting.mjs'
+import { classifyContact as resultOf, contactColors as hitColors, selectMatchup, contactTypeLabels, contactTypeLabel } from '../../lib/boxscore-scouting.mjs'
 import { buildPlayerIndex, identityFor, normalizePlayerName as normal } from '../../lib/boxscore-player-identity.mjs'
 
 const fmt=v=>v==null?'—':v.toFixed(3).replace(/^0/,'')
@@ -17,7 +17,6 @@ const contact=p=>Number(p.hittype)>0||Number(p.hitdistance)>0
 const pitch=p=>Number(p.pitch_pitches)>0
 const locatedPitch=p=>pitch(p)&&num(p.pitchheight)>0&&num(p.pitchoutside)!=null
 const locatedHit=p=>contact(p)&&num(p.hitdistance)>0&&num(p.hitpull)!=null&&Math.abs(Number(p.hitpull))<=90
-const typeLabels={1:'Grondbal (1)',2:'Line drive (2)',3:'Fly ball (3)',4:'Pop-up (4)'}
 
 function Table({headers,rows}) {
   return <div className="bs-table-wrap"><table className="bs-table"><thead><tr>{headers.map((h,i)=><th scope="col" key={i}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>
@@ -164,7 +163,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
           <label>{role==='batter'?'Pitcher against':'Batter against'} <select className="bs-select" value={activeAgainst} onChange={e=>setAgainst(e.target.value)}><option value="all">{role==='batter'?'Alle pitchers':'Alle slagvrouwen'}</option>{sortedAgainst.map(([id,item])=><option key={id} value={id}>{item.name} · {item.count} pitches</option>)}</select></label>
           <label>{role==='batter'?'Werphandigheid pitcher':'Slaghandigheid tegenstander'} <select className="bs-select" value={hand} onChange={e=>{setHand(e.target.value);setAgainst('all')}}><option value="all">Alle</option><option value="L">Linkshandig</option><option value="R">Rechtshandig</option><option value="S">Switch</option><option value="unknown">Onbekend</option></select></label>
           <label>Count vóór pitch <select className="bs-select" value={countFilter} onChange={e=>setCountFilter(e.target.value)}><option value="all">Alle counts</option>{Array.from({length:12},(_,i)=>Math.floor(i/3)+'-'+i%3).map(v=><option key={v}>{v}</option>)}<option value="unknown">Onbekend</option></select></label>
-          {reportMode&&<label>Contacttype (spray) <select className="bs-select" value={hitType} onChange={e=>setHitType(e.target.value)}><option value="all">Alle contacttypes</option>{[...new Set([...Object.keys(typeLabels),...hitEvents.map(p=>String(p.hittype??0))])].sort().map(k=><option key={k} value={k}>{typeLabels[k]||'Typecode '+k}</option>)}</select></label>}
+          {reportMode&&<label>Contacttype (spray) <select className="bs-select" value={hitType} onChange={e=>setHitType(e.target.value)}><option value="all">Alle contacttypes</option>{[...new Set([...Object.keys(contactTypeLabels),...hitEvents.map(p=>String(p.hittype??0))])].sort().map(k=><option key={k} value={k}>{contactTypeLabel(k)}</option>)}</select></label>}
         </div>
         {!reportMode&&<p>Gedeelde filters hierboven gelden voor beide kaarten; hieronder zijn uitkomstfilters per kaart.</p>}
         <div className={compare?"bs-maps":"bs-maps bs-side-by-side"}>
@@ -173,7 +172,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
             <div className="bs-map-grid">{chartYears.map(y=><PitchMap key={role+'-'+y} plays={atBatFor(y)?atBatFor(y).pitches.filter(p=>pitchFilter==='all'||pitchOutcome(p)===pitchFilter):bySeason(pitchFiltered,y)} atBat={atBatFor(y)} onClearAtBat={()=>{clearAtBat();setPitchFilter('all')}} domain={domain} role={role} pitchFilter={pitchFilter} onPitchFilter={setPitchFilter} compact={reportMode} title={y==='all'?'Alle seizoenen':y.slice(2)}/>)}</div>
           </div>
           <div className="bs-map-section">{!reportMode&&<h4>Spray chart</h4>}
-            {!reportMode&&<div className="bs-fields"><label>Contacttype <select className="bs-select" value={hitType} onChange={e=>setHitType(e.target.value)}><option value="all">Alle contacttypes</option>{[...new Set([...Object.keys(typeLabels),...hitEvents.map(p=>String(p.hittype??0))])].sort().map(k=><option key={k} value={k}>{typeLabels[k]||'Typecode '+k}</option>)}</select></label>
+            {!reportMode&&<div className="bs-fields"><label>Contacttype <select className="bs-select" value={hitType} onChange={e=>setHitType(e.target.value)}><option value="all">Alle contacttypes</option>{[...new Set([...Object.keys(contactTypeLabels),...hitEvents.map(p=>String(p.hittype??0))])].sort().map(k=><option key={k} value={k}>{contactTypeLabel(k)}</option>)}</select></label>
             <label>Slagresultaat <select className="bs-select" value={hitResult} onChange={e=>setHitResult(e.target.value)}><option value="all">Alle resultaten</option>{Object.keys(hitColors).map(k=><option key={k}>{k}</option>)}</select></label></div>}
             <div className="bs-map-grid">{chartYears.map(y=><SprayMap key={role+'-'+y} plays={bySeason(hitFiltered,y)} role={role} hitResult={hitResult} onHitResult={value=>{clearAtBat();setHitResult(value)}} selectedHit={activeAtBat?.key||null} onSelectHit={selectContact} compact={reportMode} title={y==='all'?'Alle seizoenen':y.slice(2)}/>)}</div>
           </div>
@@ -181,7 +180,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
         {!reportMode&&<><h4>Locatietrends per jaar</h4>
         <p>Slagrichting is gebaseerd op geregistreerde acties met bekende richting en afstand. Richtingszones: links &lt; −15, midden −15 t/m +15, rechts &gt; +15. Pitchcodes worden hieronder uitsluitend als technische brondata getoond; ze geven geen betrouwbare echte werplocaties aan.</p>
         <details><summary>Technische brondata en datadekking</summary><Table headers={['Seizoen','Pitchcodes bekend / totaal','Gem. hoogtecode','Gem. horizontale code','Contact bekend / totaal','Links','Midden','Rechts','Gem. bronafstand','Gem. launch (>0)']} rows={coverage.map(t=>{const average=(a,k)=>a.length?(a.reduce((s,p)=>s+Number(p[k]),0)/a.length).toFixed(1):'—';return activeLocations.byYear[t.y]?[t.y.slice(2),t.pl.length+' / '+t.p.length,average(t.pl,'pitchheight'),average(t.pl,'pitchoutside'),t.hl.length+' / '+t.h.length,pct(t.hl.filter(p=>Number(p.hitpull)<-15).length,t.hl.length),pct(t.hl.filter(p=>Math.abs(Number(p.hitpull))<=15).length,t.hl.length),pct(t.hl.filter(p=>Number(p.hitpull)>15).length,t.hl.length),average(t.hl,'hitdistance'),average(t.launch,'hitlaunch')]:[t.y.slice(2),activeLocations.errors.some(e=>e.startsWith(t.y.slice(2)+':'))?'Niet geladen':'Geen data',...Array(8).fill('—')]})}/></details>
-        <Table headers={['Seizoen','Contactacties','Grondbal (1)','Line drive (2)','Fly ball (3)','Pop-up (4)','Overig/onbekend']} rows={coverage.map(t=>activeLocations.byYear[t.y]?[t.y.slice(2),t.h.length,...[1,2,3,4].map(k=>pct(t.h.filter(p=>Number(p.hittype)===k).length,t.h.length)),pct(t.h.filter(p=>![1,2,3,4].includes(Number(p.hittype))).length,t.h.length)]:[t.y.slice(2),'Geen data',...Array(5).fill('—')])}/></>}
+        <Table headers={['Seizoen','Contactacties','Grondbal','Line drive','Fly ball','Pop-up','Overig/onbekend']} rows={coverage.map(t=>activeLocations.byYear[t.y]?[t.y.slice(2),t.h.length,...[1,2,3,4].map(k=>pct(t.h.filter(p=>Number(p.hittype)===k).length,t.h.length)),pct(t.h.filter(p=>![1,2,3,4].includes(Number(p.hittype))).length,t.h.length)]:[t.y.slice(2),'Geen data',...Array(5).fill('—')])}/></>}
       </>}
       {reportMode&&<MatchReport key={player+'|'+year+'|'+phase} rows={currentRows} events={bySeason(matchup,year)} loaded={!!activeLocations} complete={!!activeLocations&&!stale&&!activeLocations.errors.length} matchupLabel={[year==='all'?'Alle seizoenen':year.slice(2),phase||'Alle fases',activeOpponent||'Alle tegenstanders',activeAgainst==='all'?'Alle pitchers':againstOptions.get(activeAgainst)?.name,hand==='all'?'Alle werphanden':hand,countFilter==='all'?'Alle counts':countFilter].join(' · ')}/>}
       {!reportMode&&<><h4>Wedstrijden in selectie</h4>

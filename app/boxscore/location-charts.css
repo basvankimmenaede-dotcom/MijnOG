@@ -52,3 +52,6 @@
 .bs-pitch-sequence button[aria-pressed=true] { border-color:#ff9b50; }
 .bs-location-card .bs-pitch-sequence b { display:grid; place-items:center; min-width:20px; min-height:20px; padding:2px; border-radius:50%; font-size:11px; color:#14191b; }
 .bs-pitch-sequence small { display:block; font-size:9px; color:#bfc7c8; }
+
+/* Keep the metric row and any selected event detail clear of the card edge. */
+.bs-location-card { padding-bottom:7px; }
