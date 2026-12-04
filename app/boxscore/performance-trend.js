@@ -98,7 +98,7 @@ export default function PerformanceTrend({trend,year}) {
       <div className="bs-coverage">{metrics.map(m=><div key={m.key} className="bs-season"><span>{m.label} · {earlier.year.slice(2)} → {later.year.slice(2)}</span><strong>{delta(earlier.stats[m.key],later.stats[m.key],m)}</strong><small>{format(earlier.stats[m.key],m)} → {format(later.stats[m.key],m)}</small></div>)}</div>
       <p>Vergelijking tussen de laatste twee beschikbare seizoenen: {earlier.stats.pa} versus {later.stats.pa} PA. Verschillen in tegenstand, fase en datadekking kunnen het beeld beïnvloeden.</p>
     </>}
-    {comparisonRows.length>0&&<Table headers={['Seizoen','Wedstrijden met PA','PA','AB','H','BB','SO','HR','SB','AVG','OBP','SLG','K%','BB%']} rows={comparisonRows.map(t=>[t.year.slice(2),t.batting,t.stats.pa,t.stats.ab,t.stats.h,t.stats.bb,t.stats.so,t.stats.hr,t.stats.sb,...metrics.map(m=>format(t.stats[m.key],m))])}/>}
+    {comparisonRows.length>0&&<Table headers={['Seizoen','Wedstrijden met PA','PA','AB','H','BB','SO','HR','SB','AVG','OBP','SLG','K%','BB%']} rows={[...comparisonRows].sort((a,b)=>b.year.localeCompare(a.year)).map(t=>[t.year.slice(2),t.batting,t.stats.pa,t.stats.ab,t.stats.h,t.stats.bb,t.stats.so,t.stats.hr,t.stats.sb,...metrics.map(m=>format(t.stats[m.key],m))])}/>}
     <p>Een seizoen zonder slagdata wordt niet als nulprestatie weergegeven. Gebruik de fasefilter om vergelijkbare wedstrijden te selecteren; verschillende competitieniveaus zijn niet automatisch gelijkwaardig.</p>
   </>
 }
