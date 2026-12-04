@@ -1,0 +1,90 @@
+import { createClient } from '@supabase/supabase-js'
+import { validCompetition, validId, fetchSource, finalGames, summarizeGame, readablePlays, BoxscoreError } from '../../../../lib/boxscore-import.mjs'
+
+export const runtime = 'nodejs'
+export const maxDuration = 40
+export const dynamic = 'force-dynamic'
+const meta = 'competition,game_id,game_date,phase,home_team,away_team,home_runs,away_runs,players,event_count,pitch_count,imported_at'
+const reply = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
+function checked(result) {
+  if (result.error) {
+    const code = result.error.code || ''
+    if (['PGRST205','PGRST202','42P01','42883'].includes(code))
+      throw new BoxscoreError('Boxscore-database nog niet ingesteld. Voer database/boxscore_setup.sql uit in het MijnOG Supabase-project.',503)
+    throw new BoxscoreError('Databasefout ('+String(code || 'onbekend')+').',500)
+  }
+  return result.data
+}
+async function admin(request) {
+  const token = (request.headers.get('authorization')||'').match(/^Bearer (.+)$/)?.[1]
+  if (!token) throw new BoxscoreError('Log eerst in op MijnOG.',401)
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, secret=process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key || !secret) throw new BoxscoreError('Serverconfiguratie ontbreekt.',500)
+  const auth={persistSession:false,autoRefreshToken:false}
+  const {data,error}=await createClient(url,key,{auth}).auth.getUser(token)
+  if(error||!data?.user) throw new BoxscoreError('Sessie niet geldig.',401)
+  const db=createClient(url,secret,{auth})
+  const profile=checked(await db.from('profiles').select('role').eq('id',data.user.id).maybeSingle())
+  if(profile?.role!=='admin') throw new BoxscoreError('Alleen clubbeheerders hebben toegang.',403)
+  return db
+}
+async function claim(db) {
+  if (!checked(await db.rpc('boxscore_claim_fetch'))) throw new BoxscoreError('Wacht minimaal vijf seconden tussen Boxscore-verzoeken. Hervat daarna handmatig.',429)
+}
+async function schedule(db,competition) {
+  return checked(await db.from('boxscore_schedules').select('payload,refreshed_at').eq('competition',competition).maybeSingle())
+}
+function failure(e) { return reply({error:e instanceof BoxscoreError?e.message:'Boxscore-actie mislukt.'},e instanceof BoxscoreError?e.status:500) }
+
+export async function GET(request) {
+  try {
+    const db=await admin(request)
+    const q=new URL(request.url).searchParams
+    const competition=q.get('competition')
+    if(!validCompetition(competition)) throw new BoxscoreError('Ongeldig seizoen.',400)
+    if(q.has('game')) {
+      const id=Number(q.get('game'))
+      if(!validId(id)) throw new BoxscoreError('Ongeldige wedstrijd.',400)
+      const row=checked(await db.from('boxscore_games').select(meta+',raw').eq('competition',competition).eq('game_id',id).maybeSingle())
+      if(!row) throw new BoxscoreError('Wedstrijd nog niet geïmporteerd.',404)
+      const {raw,...rest}=row
+      return reply({game:rest,plays:readablePlays(raw)})
+    }
+    const saved=await schedule(db,competition)
+    const rows=[]
+    for(let start=0;;start+=100) {
+      const page=checked(await db.from('boxscore_games').select(meta).eq('competition',competition).order('game_id').range(start,start+99))
+      rows.push(...page)
+      if(page.length<100) break
+    }
+    return reply({schedule:saved?finalGames(saved.payload):[],scheduledTotal:saved?.payload?.games?.length??0,refreshedAt:saved?.refreshed_at??null,imported:rows})
+  }catch(e){return failure(e)}
+}
+
+export async function POST(request) {
+  try {
+    const db=await admin(request)
+    let body
+    try {body=await request.json()}catch{throw new BoxscoreError('Ongeldige JSON.',400)}
+    const {competition,action,gameId}=body||{}
+    if(!validCompetition(competition)) throw new BoxscoreError('Ongeldig seizoen.',400)
+    if(action==='schedule') {
+      await claim(db)
+      const payload=await fetchSource(competition)
+      const games=finalGames(payload)
+      checked(await db.from('boxscore_schedules').upsert({competition,payload,refreshed_at:new Date().toISOString()},{onConflict:'competition'}))
+      return reply({schedule:games,scheduledTotal:payload.games.length})
+    }
+    if(action!=='import'||!validId(gameId)) throw new BoxscoreError('Ongeldige importopdracht.',400)
+    const saved=await schedule(db,competition)
+    if(!saved||!finalGames(saved.payload).some(g=>g.game_id===gameId)) throw new BoxscoreError('Wedstrijd staat niet als afgerond in het opgeslagen schema.',400)
+    const existing=checked(await db.from('boxscore_games').select(meta).eq('competition',competition).eq('game_id',gameId).maybeSingle())
+    if(existing) return reply({game:existing,skipped:true})
+    await claim(db)
+    const raw=await fetchSource(competition,gameId)
+    const row=summarizeGame(competition,gameId,raw)
+    checked(await db.from('boxscore_games').upsert(row,{onConflict:'competition,game_id',ignoreDuplicates:true}))
+    const stored=checked(await db.from('boxscore_games').select(meta).eq('competition',competition).eq('game_id',gameId).single())
+    return reply({game:stored,skipped:false})
+  }catch(e){return failure(e)}
+}
