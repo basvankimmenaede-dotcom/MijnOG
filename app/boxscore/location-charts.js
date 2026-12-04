@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { eventKey } from '../../lib/boxscore-plate-appearance.mjs'
 import './location-charts.css'
 import { pitchOutcome, pitchOutcomeColors } from '../../lib/boxscore-match-report.mjs'
 import { classifyContact as hitKind, contactColors as hitColors, prePitchCount } from '../../lib/boxscore-scouting.mjs'
@@ -62,17 +63,17 @@ function Stadium({uid}) {
     <ellipse cx="260" cy="228" rx="38" ry="12" fill="#b48760" opacity=".75"/>
     <ellipse cx="260" cy="228" rx="38" ry="12" fill="none" stroke="#e6d9c2" strokeWidth="1.3" opacity=".72"/>
     <path d="M252 227 H268" stroke="#f5eee2" strokeWidth="2.6"/>
-    <path d="M220 421 L0 268 M300 421 L520 268" stroke="#f6eee0" strokeOpacity=".8" strokeWidth="3.4"/>
+    <path d="M230 422 L0 268 M290 422 L520 268" stroke="#f6eee0" strokeOpacity=".8" strokeWidth="3.4"/>
     <path d="M204 411 L127 385 L163 353 L222 375 M316 411 L393 385 L357 353 L298 375" fill="none" stroke="#f9f2de" strokeWidth="2.4" strokeOpacity=".48"/>
     <rect y="167" width="520" height="283" opacity=".1" filter={t('grain')} style={{mixBlendMode:'soft-light'}}/>
     <rect width="520" height="450" fill={t('vignette')}/>
-    <ellipse cx="260" cy="425" rx="56" ry="8" fill="#1d1714" opacity=".45"/>
+    <g transform="translate(260 425) scale(.75) translate(-260 -425)"><ellipse cx="260" cy="425" rx="56" ry="8" fill="#1d1714" opacity=".45"/>
     <path d="M216 407 H304 L300 424 L260 440 L220 424Z" fill="#e2ded1" stroke="#fff9ee" strokeWidth="1.8"/>
-    <path d="M216 407 H304 L300 424 L260 440 L220 424Z" fill="#c6b6a1" opacity=".16" filter={t('grain')}/>
+    <path d="M216 407 H304 L300 424 L260 440 L220 424Z" fill="#c6b6a1" opacity=".16" filter={t('grain')}/></g>
   </g>
 }
 
-export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onPitchFilter,compact=false}) {
+export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onPitchFilter,compact=false,atBat=null,onClearAtBat}) {
   const uid=useId().replace(/:/g,'')+'-pitch-'
   const [mode,setMode]=useState(compact?'points':'registrations')
   const [selected,setSelected]=useState(null)
@@ -80,13 +81,21 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
   const balls=count(plays,p=>Number(p.pitch_balls)>0),strikes=count(plays,p=>Number(p.pitch_strikes)>0)
   const other=plays.length-balls-strikes
   // The range is for inspection of original score codes, not a physical coordinate conversion.
-  const sourceX=Math.max(60,domain?.x||60),sourceY=Math.max(70,domain?.y||70)
-  const point=p=>[260+Number(p.pitchoutside)/sourceX*215,370-Number(p.pitchheight)/sourceY*302]
+  const sourceX=Math.max(60,domain?.x||60,...valid.map(p=>Math.abs(Number(p.pitchoutside)))),sourceY=Math.max(70,domain?.y||70,...valid.map(p=>Number(p.pitchheight)))
+  // Leave more space around a schematic zone. The original codes stay proportional.
+  const plot={left:90,top:94,width:340,height:250}
+  const point=p=>[260+Number(p.pitchoutside)/sourceX*plot.width/2,plot.top+plot.height-Number(p.pitchheight)/sourceY*plot.height]
   const bins=Array.from({length:84},()=>0)
-  for(const p of valid){const [x,y]=point(p);const c=Math.min(11,Math.max(0,Math.floor((x-45)/430*12))),r=Math.min(6,Math.max(0,Math.floor((y-68)/302*7)));bins[r*12+c]++}
+  for(const p of valid){const [x,y]=point(p);const c=Math.min(11,Math.max(0,Math.floor((x-plot.left)/plot.width*12))),r=Math.min(6,Math.max(0,Math.floor((y-plot.top)/plot.height*7)));bins[r*12+c]++}
   const peak=Math.max(1,...bins)
-  const chosen=valid.find(p=>String(p.game_id)+'-'+p.id===selected)
-  const displayMode=mode==='registrations'&&pitchFilter!=='all'?'points':mode
+  const chosen=valid.find(p=>eventKey(p)===selected)
+  const displayMode=atBat?'points':mode==='registrations'&&pitchFilter!=='all'?'points':mode
+  const labels=[]
+  if(atBat)for(const p of valid){
+    const [x,y]=point(p),options=[[0,-12],[13,-13],[-13,-13],[18,1],[-18,1],[0,16],[22,-23],[-22,-23],[0,-30],[30,12],[-30,12]]
+    const offset=options.find(([dx,dy])=>labels.every(l=>Math.abs(l.x-(x+dx))>=17||Math.abs(l.y-(y+dy))>=14))||[0,-12-labels.length*4]
+    labels.push({key:eventKey(p),x:x+offset[0],y:y+offset[1],cx:x,cy:y,label:p.pitchLabel})
+  }
   const sourceMode=displayMode!=='registrations'
   function changePitchFilter(value){
     setSelected(null)
@@ -95,26 +104,33 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
   }
   const hands=[...new Set(plays.map(p=>p.batter_bats).filter(Boolean))]
   const handedness=hands.length?hands.map(handLabel).join(' / '):'Onbekend'
-  return <Frame compact={compact} eyebrow="MIJN OG / SCOUTING" heading="Pitchanalyse" title={title} subtitle={compact?'Broncodes · geen echte locaties':sourceMode?'Bronregistratie · geen echte locaties':'Strikezone · catcherperspectief'} actions={<div className="bs-location-toggle" aria-label="Pitchweergave">{[['registrations','Uitkomsten'],['points','Bronpunten'],['heat','Bronheatmap']].map(([key,label])=><button type="button" key={key} aria-pressed={displayMode===key} onClick={()=>{setMode(key);setSelected(null);if(key==='registrations')onPitchFilter?.('all')}}>{label}</button>)}</div>}>
+  return <Frame compact={compact} eyebrow="MIJN OG / SCOUTING" heading="Pitchanalyse" title={title} subtitle={compact?'Broncodes · geen echte locaties':sourceMode?'Bronregistratie · geen echte locaties':'Strikezone · catcherperspectief'} actions={atBat?<button type="button" className="bs-atbat-clear" onClick={()=>{setSelected(null);onClearAtBat?.()}}>← Alle slagbeurten</button>:<div className="bs-location-toggle" aria-label="Pitchweergave">{[['registrations','Uitkomsten'],['points','Bronpunten'],['heat','Bronheatmap']].map(([key,label])=><button type="button" key={key} aria-pressed={displayMode===key} onClick={()=>{setMode(key);setSelected(null);if(key==='registrations')onPitchFilter?.('all')}}>{label}</button>)}</div>}>
+    {atBat&&<div className="bs-atbat-header" aria-live="polite"><strong>{hitKind(atBat.hit)} · inning {atBat.hit.inning??'—'}</strong><span>{eventDate(atBat.hit)} · {atBat.hit.pitcher_name||'Onbekende pitcher'}{atBat.status==='ready'?' · '+atBat.total+' pitches':atBat.status==='loading'?' · Laden…':' · Niet geladen'}</span></div>}
     <div className="bs-location-visual"><svg viewBox="0 0 520 450" role="img" aria-label={sourceMode?'Originele pitchcodes, geen werkelijke pitchlocaties':'Schematische strikezone boven home plate, vanuit de catcher'}>
       <Stadium uid={uid}/>
-      {!sourceMode&&<><rect x="188" y="122" width="144" height="202" fill="#10171c" fillOpacity={sourceMode ? .28 : .56} stroke="white" strokeWidth="2.2" strokeDasharray={sourceMode?'5 5':undefined}/>
-      {[1,2].map(i=><g key={i} stroke="#edece8" strokeOpacity=".76" strokeWidth="1.1" strokeDasharray="5 4"><path d={'M '+(188+48*i)+' 122 V324'}/><path d={'M188 '+(122+202/3*i)+' H332'}/></g>)}
-      <path d="M176 122 H160 V324 H176 M160 223 H169" stroke="#f2f4f3" strokeWidth="1.4" fill="none"/>
-      {['Hoog','Midden','Laag'].map((l,i)=><text key={l} x="151" y={126+99*i} textAnchor="end" fill="#fff" fontSize="13" fontWeight="650" stroke="#142024" strokeWidth="2.5" paintOrder="stroke">{l}</text>)}</>}
-      {sourceMode&&<g><rect x="45" y="68" width="430" height="302" fill="#0c171c" fillOpacity=".72" stroke="#ffffff75"/>{[0,1,2,3,4].map(i=><g key={i}><line x1={45+i*107.5} x2={45+i*107.5} y1="68" y2="370" stroke="#ffffff30"/><text x={45+i*107.5} y="385" textAnchor="middle" fill="#eee" fontSize="10">{Math.round((i-2)*sourceX/2)}</text></g>)}<text x="260" y="398" textAnchor="middle" fill="#fff" fontSize="10">Horizontale broncode — geen inside/outside</text></g>}
+      <g aria-label="Schematische strikezone; niet gekalibreerd op de broncodes">
+        <rect x="207" y="130" width="106" height="166" fill="#121c21" fillOpacity=".42" stroke="#f8fafc" strokeOpacity=".92" strokeWidth="1.6" strokeDasharray={sourceMode?'5 3':undefined}/>
+        {[1,2].map(i=><g key={i} stroke="#f8fafc" strokeOpacity=".75" strokeWidth="1" strokeDasharray="4 3"><path d={'M '+(207+106*i/3)+' 130 V296'}/><path d={'M207 '+(130+166*i/3)+' H313'}/></g>)}
+        <text x="260" y="119" textAnchor="middle" fill="#f3f5f2" fontSize="10" fontWeight="700" stroke="#182024" strokeWidth="2.5" paintOrder="stroke">SCHEMATISCHE STRIKEZONE</text>
+      </g>
+      {sourceMode&&<text x="260" y="380" textAnchor="middle" fill="#d9dedb" fontSize="10">Broncodes · geen inside/outside</text>}
       {displayMode==='registrations'&&<g>
         <rect x="196" y="184" width="128" height="78" rx="9" fill="#111a21" fillOpacity=".85" stroke="#ffffff30"/>
         <text x="260" y="211" textAnchor="middle" fill="#ffb16b" fontSize="11" fontWeight="800" letterSpacing="1.2">STRIKE %</text>
         <text x="260" y="245" textAnchor="middle" fill="#fff" fontSize="31" fontWeight="800">{percent(strikes,plays.length)}</text>
         <text x="260" y="348" textAnchor="middle" fill="#fff" fontSize="12" stroke="#20201b" strokeWidth="3" paintOrder="stroke">Werkelijke locaties niet beschikbaar</text>
       </g>}
-      {displayMode==='heat'&&bins.map((v,i)=>v>0?<g key={i}><rect x={45+i%12*430/12} y={68+Math.floor(i/12)*302/7} width={430/12} height={302/7} rx="2" fill={pitchFilter==='all'?'#ff922d':pitchColors[pitchFilter]} fillOpacity={.15+.72*v/peak} stroke="#fff" strokeOpacity=".15"><title>{v} geregistreerde bronpunten</title></rect><text x={45+(i%12+.5)*430/12} y={68+(Math.floor(i/12)+.58)*302/7} fill="#fff" fontSize="11" textAnchor="middle" fontWeight="700">{v}</text></g>:null)}
-      {displayMode==='points'&&valid.map((p,i)=>{const [cx,cy]=point(p),kind=pitchKind(p),key=String(p.game_id)+'-'+p.id;return <circle key={key+'-'+i} cx={cx} cy={cy} r={chosen===p?6:3.6} fill={pitchColors[kind]} fillOpacity=".8" stroke="#fff" strokeWidth=".7" onClick={()=>setSelected(key)} className="bs-location-point"><title>{kind+' · count '+countLabel(p)+' · bron x '+p.pitchoutside+' · y '+p.pitchheight+' · '+(p.narrative||'')}</title></circle>})}
+      {displayMode==='heat'&&bins.map((v,i)=>v>0?<g key={i}><rect x={plot.left+i%12*plot.width/12} y={plot.top+Math.floor(i/12)*plot.height/7} width={plot.width/12} height={plot.height/7} rx="2" fill={pitchFilter==='all'?'#ff922d':pitchColors[pitchFilter]} fillOpacity={.15+.72*v/peak} stroke="#fff" strokeOpacity=".15"><title>{v} geregistreerde bronpunten</title></rect><text x={plot.left+(i%12+.5)*plot.width/12} y={plot.top+(Math.floor(i/12)+.58)*plot.height/7} fill="#fff" fontSize="11" textAnchor="middle" fontWeight="700">{v}</text></g>:null)}
+      {displayMode==='points'&&valid.map((p,i)=>{const [cx,cy]=point(p),kind=pitchKind(p),key=eventKey(p);return <circle key={key+'-'+i} cx={cx} cy={cy} r={chosen===p?6:atBat?5:3.6} fill={pitchColors[kind]} fillOpacity={atBat?1:.8} stroke="#fff" strokeWidth={atBat?1.1:.7} onClick={()=>setSelected(key)} className="bs-location-point"><title>{(p.pitchLabel?'Pitch '+p.pitchLabel+' · ':'')+kind+' · count '+countLabel(p)+' · bron x '+p.pitchoutside+' · y '+p.pitchheight+' · '+(p.narrative||'')}</title></circle>})}
+      {atBat&&labels.map(l=><g key={l.key} pointerEvents="none"><path d={'M'+l.cx+' '+l.cy+' L'+l.x+' '+(l.y+3)} stroke="#e8ece8" strokeOpacity=".65" strokeWidth=".7"/><text x={l.x} y={l.y} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800" stroke="#10171c" strokeWidth="3.5" paintOrder="stroke">{l.label}</text></g>)}
+      {atBat&&atBat.status!=='ready'&&<text x="260" y="215" textAnchor="middle" fill="#fff" stroke="#121b21" strokeWidth="4" paintOrder="stroke" fontSize="15" fontWeight="700">{atBat.status==='loading'?'Slagbeurt laden…':'Geen slagbeurt geladen'}</text>}
       {sourceMode&&<g><rect x="88" y="12" width="344" height="24" rx="12" fill="#151b21" fillOpacity=".86"/><text x="260" y="28" fill="#ffbc85" fontSize="11" textAnchor="middle" fontWeight="700">BRONCODES · GEEN WERKELIJKE PITCHLOCATIES</text></g>}
     </svg></div>
     <Legend colors={pitchColors} value={pitchFilter} onChange={changePitchFilter}/>
-    <KPIs items={[[ pitchFilter==='all'?'Pitches':'Geselecteerd',plays.length ],['Called strikes',count(plays,p=>pitchKind(p)==='Called strike')],['Swing & miss',count(plays,p=>pitchKind(p)==='Swing & miss')],['In play',count(plays,p=>pitchKind(p)==='In play')]]}/>
+    {atBat?.status==='ready'&&<div className="bs-pitch-sequence" aria-label="Pitchvolgorde">{plays.map(p=><button type="button" key={eventKey(p)} aria-pressed={selected===eventKey(p)} onClick={()=>setSelected(eventKey(p))} title={'Count '+countLabel(p)}><b style={{background:pitchColors[pitchKind(p)]}}>{p.pitchLabel}</b><span>{pitchKind(p)}{!validPitch(p)?' · geen bronpunt':''}<small>{countLabel(p)}</small></span></button>)}</div>}
+    {atBat?.status==='error'&&<div className="bs-location-note" role="alert">{atBat.error}</div>}
+    {atBat?.status==='ready'&&(!atBat.complete||atBat.aggregated)&&<div className="bs-location-note">{!atBat.complete?'Slagbeurt mogelijk onvolledig. Nummers volgen de beschikbare registraties. ':''}{atBat.aggregated?'Een nummerbereik is een gebundelde registratie.':''}</div>}
+    <KPIs items={[[ pitchFilter==='all'?'Pitches':'Geselecteerd',plays.reduce((sum,p)=>sum+Number(p.pitch_pitches||0),0) ],['Called strikes',count(plays,p=>pitchKind(p)==='Called strike')],['Swing & miss',count(plays,p=>pitchKind(p)==='Swing & miss')],['In play',count(plays,p=>pitchKind(p)==='In play')]]}/>
     {!compact&&<div className="bs-location-note">Slaghandigheid uit Boxscore: {handedness}. {hands.includes('S')?'Werkelijke slagkant van switch hitters per pitch onbekend.':''} De broncodes worden niet gespiegeld zolang de referentierichting niet bevestigd is.</div>}
     {chosen&&displayMode==='points'&&<div className="bs-location-detail"><strong>{pitchKind(chosen)} · count {countLabel(chosen)} · inning {chosen.inning??'—'}</strong><span>Tegenstander: {opponent(chosen,role)} · {eventDate(chosen)}</span><span>Pitcher: {chosen.pitcher_name||'Onbekend'} · slagvrouw: {chosen.batter_name||'Onbekend'} ({handLabel(chosen.batter_bats)})</span><span>Bronwaarden: {chosen.pitchoutside} / {chosen.pitchheight}</span><span>{chosen.narrative||'Geen wedstrijdomschrijving.'}</span></div>}
     {compact?<div className="bs-location-note">{sourceMode?valid.length+' / '+plays.length+' bronpunten':'Strike% op basis van geregistreerde uitkomsten'}</div>:<div className="bs-location-note">{sourceMode?'Bronpunten zijn scorecodes. Ze hangen vrijwel volledig samen met de geregistreerde ball/strike-uitkomst en mogen niet als echte pitchposities of Zone% worden gelezen. '+valid.length+' / '+plays.length+' bruikbare bronpunten.':'De 3×3 strikezone is een illustratie. De bron levert geen betrouwbaar onafhankelijke pitchlocaties. Strike% is gebaseerd op geregistreerde strikes, niet op pitches binnen de zone.'}{other>0?' · '+other+' overige registraties.':''}</div>}
@@ -122,14 +138,15 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
 }
 
 // Use one common source-distance scale across seasons. All playing-field geometry is in feet.
-export function SprayMap({plays,title,role='batter',hitResult='all',onHitResult,compact=false}) {
+export function SprayMap({plays,title,role='batter',hitResult='all',onHitResult,compact=false,selectedHit,onSelectHit}) {
   const uid=useId().replace(/:/g,'')+'-spray-'
   const [selected,setSelected]=useState(null)
   const plotted=plays.map(p=>({p,point:calibrateSprayPoint(p)})).filter(({point})=>point)
   const visible=plotted.filter(({point})=>inSprayViewport(point))
   const conflicts=visible.filter(({p,point})=>hitKind(p)!=='Homerun'&&Math.abs(point.angle)<=45&&beyondReferenceFence(point))
-  const keyOf=p=>String(p.season||'')+'-'+String(p.game_id)+'-'+p.id
-  const chosen=visible.find(({p})=>keyOf(p)===selected)
+  const keyOf=eventKey
+  const chosen=visible.find(({p})=>keyOf(p)===(onSelectHit?selectedHit:selected))
+  function selectHit(p){if(onSelectHit)onSelectHit(p);else setSelected(keyOf(p))}
   const t=key=>'url(#'+uid+key+')'
   const fieldPath='M59 548 A564.2232142857143 564.2232142857143 0 0 1 1181 548 L662 970 Q620 1003 578 970 Z'
   const fieldInner='M70 539.9343333958592 A554.2232142857143 554.2232142857143 0 0 1 1170 539.9343333958592 L655 960 Q620 990 585 960 Z'
@@ -183,7 +200,7 @@ export function SprayMap({plays,title,role='batter',hitResult='all',onHitResult,
       <text x="620" y="-9" fill="#ffe1a0" fontSize="20" fontWeight="800" textAnchor="middle">HOMERUNHEK · 70 M</text>
       {visible.map(({p,point},i)=>{const {x:cx,y:cy}=point,kind=hitKind(p),key=keyOf(p),conflict=kind!=='Homerun'&&Math.abs(point.angle)<=45&&beyondReferenceFence(point),active=chosen?.p===p;return <g key={key+'-'+i}>
         {conflict&&<circle cx={cx} cy={cy} r="17" stroke="#ffd368" strokeWidth="2.5" strokeDasharray="4 3" fill="none"/>}
-        <circle cx={cx} cy={cy} r={active?14:11} fill={hitColors[kind]} fillOpacity=".97" stroke={active?'#ffb16b':'#f8fafc'} strokeWidth={active?4:2.5} className="bs-location-point" tabIndex={0} role="button" aria-label={kind+' · count '+countLabel(p)+' · '+(role==='pitcher'?(p.batter_name||'onbekende slagvrouw'):(p.pitcher_name||'onbekende pitcher'))+' op '+eventDate(p)} onClick={()=>setSelected(key)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(key)}}}><title>{kind+' · count '+countLabel(p)+' · '+(role==='pitcher'?(p.batter_name||'Onbekende slagvrouw'):(p.pitcher_name||'Onbekende pitcher'))+' · '+opponent(p,role)+' · '+(p.narrative||'')}</title></circle>
+        <circle cx={cx} cy={cy} r={active?14:11} fill={hitColors[kind]} fillOpacity=".97" stroke={active?'#ffb16b':'#f8fafc'} strokeWidth={active?4:2.5} className="bs-location-point" tabIndex={0} role="button" aria-label={kind+' · count '+countLabel(p)+' · '+(role==='pitcher'?(p.batter_name||'onbekende slagvrouw'):(p.pitcher_name||'onbekende pitcher'))+' op '+eventDate(p)} onClick={()=>selectHit(p)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectHit(p)}}}><title>{kind+' · count '+countLabel(p)+' · '+(role==='pitcher'?(p.batter_name||'Onbekende slagvrouw'):(p.pitcher_name||'Onbekende pitcher'))+' · '+opponent(p,role)+' · '+(p.narrative||'')}</title></circle>
       </g>})}
     </svg></div>
     <div className="bs-location-legend bs-filter-legend" role="group" aria-label="Filter slagresultaat"><button type="button" aria-pressed={hitResult==='all'} onClick={()=>{setSelected(null);onHitResult?.('all')}}>Alles</button>{Object.entries(hitColors).map(([label,color])=><button type="button" key={label} aria-pressed={hitResult===label} onClick={()=>{setSelected(null);onHitResult?.(hitResult===label?'all':label)}}><i style={{background:color}}/>{label}</button>)}</div>
