@@ -91,7 +91,7 @@ export function PitchMap({plays,domain,title}) {
   return <Frame eyebrow="MIJN OG / SCOUTING" heading="Pitchanalyse" title={title} subtitle={sourceMode?'Bronregistratie · geen echte locaties':'Strikezone · catcherperspectief'} actions={<div className="bs-location-toggle" aria-label="Pitchweergave">{[['registrations','Strikezone'],['points','Bronpunten'],['heat','Heatmap']].map(([key,label])=><button type="button" key={key} aria-pressed={mode===key} onClick={()=>{setMode(key);setSelected(null)}}>{label}</button>)}</div>}>
     <div className="bs-location-visual"><svg viewBox="0 0 520 450" role="img" aria-label={sourceMode?'Originele pitchcodes, geen werkelijke pitchlocaties':'Schematische strikezone boven home plate, vanuit de catcher'}>
       <Stadium uid={uid}/>
-      <rect x="188" y="122" width="144" height="202" fill="#10171c" fillOpacity={sourceMode?.28:.56} stroke="white" strokeWidth="2.2" strokeDasharray={sourceMode?'5 5':undefined}/>
+      <rect x="188" y="122" width="144" height="202" fill="#10171c" fillOpacity={sourceMode ? .28 : .56} stroke="white" strokeWidth="2.2" strokeDasharray={sourceMode?'5 5':undefined}/>
       {[1,2].map(i=><g key={i} stroke="#edece8" strokeOpacity=".76" strokeWidth="1.1" strokeDasharray="5 4"><path d={'M '+(188+48*i)+' 122 V324'}/><path d={'M188 '+(122+202/3*i)+' H332'}/></g>)}
       <path d="M176 122 H160 V324 H176 M160 223 H169" stroke="#f2f4f3" strokeWidth="1.4" fill="none"/>
       {['Hoog','Midden','Laag'].map((l,i)=><text key={l} x="151" y={126+99*i} textAnchor="end" fill="#fff" fontSize="13" fontWeight="650" stroke="#142024" strokeWidth="2.5" paintOrder="stroke">{l}</text>)}
@@ -113,13 +113,14 @@ export function PitchMap({plays,domain,title}) {
 }
 
 // Use one common source-distance scale across seasons. All playing-field geometry is in feet.
-export function SprayMap({plays,maxDistance,title}) {
+export function SprayMap({plays,maxDistance,maxLateral,title}) {
   const uid=useId().replace(/:/g,'')+'-spray-'
   const [selected,setSelected]=useState(null)
   const valid=plays.filter(validHit)
   const longest=Math.max(0,...valid.map(p=>Number(p.hitdistance)))
   const extent=Math.max(330,Number(maxDistance)||330,longest)
-  const s=Math.min(1.13,235/extent,350/extent),ox=260,oy=410
+  const lateral=Math.max(160,Number(maxLateral)||0,...valid.map(p=>Math.abs(Math.sin(Number(p.hitpull)*Math.PI/180)*Number(p.hitdistance))))
+  const s=Math.min(1.13,235/lateral,350/extent),ox=260,oy=410
   const xy=(angle,d)=>[ox+Math.sin(angle*Math.PI/180)*d*s,oy-Math.cos(angle*Math.PI/180)*d*s]
   const arc=(d,a=45)=>{const left=xy(-a,d),right=xy(a,d),r=d*s;return 'M '+left.join(' ')+' A '+r+' '+r+' 0 0 1 '+right.join(' ')}
   const sector=(d,a=45)=>'M '+ox+' '+oy+' L '+xy(-a,d).join(' ')+' A '+(d*s)+' '+(d*s)+' 0 0 1 '+xy(a,d).join(' ')+' Z'
@@ -137,6 +138,7 @@ export function SprayMap({plays,maxDistance,title}) {
         <filter id={uid+'grain'} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" seed="9"/><feColorMatrix type="saturate" values="0"/></filter>
       </defs>
       <rect width="520" height="450" fill={t('background')}/>
+      {Array.from({length:36},(_,i)=>{const a=-83+i*4.75;const [x,y]=xy(a,field.fence+34+((i*19)%18));return <circle key={i} cx={x} cy={y} r={8+((i*13)%12)} fill={i%3===0?'#1b3729':'#162b23'} opacity=".65"/>})}
       <path d={sector(field.fence+22,58)} fill="#283f30"/>
       <path d={sector(field.fence)} fill="#b48b60"/>
       <path d={sector(field.fence-field.track)} fill={t('grass')}/>
