@@ -127,7 +127,8 @@ export function SprayMap({plays,title,role='batter',hitResult='all',onHitResult}
   const fieldPath='M59 548 A564.2232142857143 564.2232142857143 0 0 1 1181 548 L662 970 Q620 1003 578 970 Z'
   const fieldInner='M70 539.9343333958592 A554.2232142857143 554.2232142857143 0 0 1 1170 539.9343333958592 L655 960 Q620 990 585 960 Z'
   const infieldPath='M358 564 A277.316 277.316 0 0 1 881 564 L620 817 Z'
-  // Mowing stripes radiate from home plate; clip to the existing field shape.
+  // Mowing stripes radiate from home plate; restrict them to fair territory.
+  // The clipping triangle extends the existing foul lines without changing their geometry.
   const mowingPoint=angle=>{const a=angle*Math.PI/180;return [620+1500*Math.sin(a),817-1500*Math.cos(a)]}
   return <Frame eyebrow="MIJN OG / SCOUTING" heading="Hittinganalyse" title={title} subtitle={role==='pitcher'?'Tegen jou geslagen ballen · KNBSB referentieprojectie':'Geslagen ballen · KNBSB referentieprojectie'} actions={<span className="bs-location-chip">70 M · REFERENTIEHEK</span>}>
     <div className="bs-location-visual"><svg viewBox={sprayReference.viewBox} role="img" aria-label="Softbalveld met vaste projectie gereconstrueerd uit de KNBSB-spraychart; slagresultaten zijn de officiële registraties">
@@ -136,19 +137,25 @@ export function SprayMap({plays,title,role='batter',hitResult='all',onHitResult}
         <radialGradient id={uid+'grass'} cx=".5" cy=".72" r=".77"><stop stopColor="#587b38"/><stop offset=".55" stopColor="#396d36"/><stop offset="1" stopColor="#234c31"/></radialGradient>
         <linearGradient id={uid+'dirt'} x2=".15" y2="1"><stop stopColor="#c2966b"/><stop offset="1" stopColor="#91603e"/></linearGradient>
         <clipPath id={uid+'fieldclip'}><path d={fieldInner}/></clipPath>
+        <clipPath id={uid+'fairclip'}><polygon points="620,817 -732.1560574948665,-500 1980.7178423236515,-500"/></clipPath>
         <clipPath id={uid+'infieldclip'}><path d={infieldPath}/></clipPath>
         <filter id={uid+'grain'} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" seed="9"/><feColorMatrix type="saturate" values="0"/></filter>
       </defs>
       <rect x="-20" y="-100" width="1320" height="1100" fill={t('background')}/>
       {Array.from({length:31},(_,i)=>{const a=(-83+i*166/30)*Math.PI/180;return <circle key={i} cx={620+Math.sin(a)*610} cy={609-Math.cos(a)*610} r={13+((i*13)%21)} fill={i%3===0?'#1b3729':'#162b23'} opacity=".65"/>})}
       <path d={fieldPath} fill="#b48b60"/>
-      <path d={fieldInner} fill={t('grass')}/>
-      <g clipPath={t('fieldclip')} aria-hidden="true">{Array.from({length:10},(_,i)=>{const a=-90+i*18,b=a+9;return <path key={i} d={'M620 817 L'+mowingPoint(a).join(' ')+' L'+mowingPoint(b).join(' ')+' Z'} fill="#c5d891" opacity=".13"/>})}</g>
-      <rect x="50" y="40" width="1140" height="944" opacity=".09" filter={t('grain')} clipPath={t('fieldclip')} style={{mixBlendMode:'soft-light'}}/>
+      <path d={fieldInner} fill="#32643a"/>
+      <g clipPath={t('fieldclip')} aria-hidden="true">
+        <g clipPath={t('fairclip')}>
+          <path d={fieldInner} fill={t('grass')}/>
+          {Array.from({length:10},(_,i)=>{const a=-90+i*18,b=a+9;return <path key={i} d={'M620 817 L'+mowingPoint(a).join(' ')+' L'+mowingPoint(b).join(' ')+' Z'} fill="#c5d891" opacity=".13"/>})}
+          <rect x="50" y="40" width="1140" height="944" opacity=".09" filter={t('grain')} style={{mixBlendMode:'soft-light'}}/>
+        </g>
+      </g>
       <path d={infieldPath} fill={t('dirt')}/>
       <rect x="348" y="365" width="544" height="456" opacity=".12" filter={t('grain')} clipPath={t('infieldclip')} style={{mixBlendMode:'soft-light'}}/>
       {/* Goat head from the existing OG crest, clipped to exclude the wordmark and baseball. */}
-      <svg x="570" y="283" width="100" height="104" viewBox="108 137 296 307" opacity=".17" aria-hidden="true" pointerEvents="none">
+      <svg x="570" y="220" width="100" height="104" viewBox="108 137 296 307" opacity=".17" aria-hidden="true" pointerEvents="none">
         <defs><clipPath id={uid+'goatclip'}><path d="M225 140 C217 149 198 158 193 183 Q188 201 194 213 L203 216 Q149 213 112 239 Q141 236 155 247 Q172 254 192 245 L203 242 Q193 253 195 262 L186 270 Q194 277 199 290 Q199 313 213 338 Q223 358 224 376 Q228 397 242 402 L240 415 Q246 428 256 440 Q266 428 272 415 L269 402 Q283 397 288 376 Q289 358 299 338 Q313 313 313 290 Q318 277 326 270 L317 262 Q319 253 309 242 L320 245 Q340 254 357 247 Q371 236 400 239 Q363 213 309 216 L318 213 Q324 201 319 183 C314 158 295 149 287 140 Q301 161 289 188 Q284 201 280 209 Q256 203 232 209 Q228 201 223 188 Q211 161 225 140 Z"/></clipPath></defs>
         <image href="/og-logo.png" x="0" y="0" width="512" height="512" preserveAspectRatio="xMidYMid meet" clipPath={t('goatclip')}/>
       </svg>
@@ -171,7 +178,6 @@ export function SprayMap({plays,title,role='batter',hitResult='all',onHitResult}
         {conflict&&<circle cx={cx} cy={cy} r="17" stroke="#ffd368" strokeWidth="2.5" strokeDasharray="4 3" fill="none"/>}
         <circle cx={cx} cy={cy} r={active?14:11} fill={hitColors[kind]} fillOpacity=".97" stroke={active?'#ffb16b':'#f8fafc'} strokeWidth={active?4:2.5} className="bs-location-point" tabIndex={0} role="button" aria-label={kind+' · count '+countLabel(p)+' · '+(role==='pitcher'?(p.batter_name||'onbekende slagvrouw'):(p.pitcher_name||'onbekende pitcher'))+' op '+eventDate(p)} onClick={()=>setSelected(key)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(key)}}}><title>{kind+' · count '+countLabel(p)+' · '+(role==='pitcher'?(p.batter_name||'Onbekende slagvrouw'):(p.pitcher_name||'Onbekende pitcher'))+' · '+opponent(p,role)+' · '+(p.narrative||'')}</title></circle>
       </g>})}
-      <text x="620" y="921" fill="#e8ecdf" fontSize="19" textAnchor="middle" fontWeight="650" letterSpacing="2">HOME PLATE</text>
     </svg></div>
     <div className="bs-location-legend">{Object.entries(hitColors).map(([label,color])=><button type="button" key={label} aria-pressed={hitResult===label} onClick={()=>onHitResult?.(hitResult===label?'all':label)} style={{display:'inline-flex',alignItems:'center',gap:5,background:hitResult===label?'#ffffff20':'transparent',border:'1px solid '+(hitResult===label?'#ff9b50':'transparent'),borderRadius:999,padding:'4px 6px',color:'#e7e9e6',fontSize:10}}><i style={{background:color}}/>{label}</button>)}</div>
     <KPIs items={[[ 'Contactacties',plays.length ],['Hits',count(plays,p=>Number(p.h)>0||Number(p.homerun)>0)],['Homeruns',count(plays,p=>Number(p.homerun)>0)],['Op kaart',visible.length]]}/>
