@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { battingTotals } from '../../lib/boxscore-import.mjs'
+import PerformanceTrend from './performance-trend'
 
 const fmt=v=>v==null?'—':v.toFixed(3).replace(/^0/,'')
 const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
@@ -78,18 +79,6 @@ function SprayMap({plays,maxDistance,title}) {
     <small>Indicatieve ligging; geen gemeten landingspunten. Links/rechts vanuit home plate.</small>
   </div>
 }
-function TrendChart({trend}) {
-  const metrics=[['AVG','avg','#d95712'],['OBP','obp','#278557'],['SLG','slg','#454b56']]
-  const max=Math.max(1,...trend.flatMap(t=>metrics.map(([,key])=>t.stats[key]??0)))
-  const x=i=>48+i*284/Math.max(1,trend.length-1)
-  const y=v=>172-v/max*140
-  return <div className="bs-chart-card"><strong>Ontwikkeling slagstatistieken</strong><svg viewBox="0 0 360 212" style={{width:'100%',display:'block',maxHeight:300}} role="img" aria-label="AVG, OBP en SLG per seizoen">
-    {[0,.25,.5,.75,1].map(f=><g key={f}><line x1="48" x2="332" y1={y(max*f)} y2={y(max*f)} stroke="#d5dbe0"/><text x="40" y={y(max*f)+4} fontSize="10" textAnchor="end" fill="currentColor">{(max*f).toFixed(2)}</text></g>)}
-    {trend.map((t,i)=><text key={t.year} x={x(i)} y="193" textAnchor="middle" fontSize="11" fill="currentColor">{t.year.slice(2)}</text>)}
-    {metrics.map(([label,key,color])=><g key={key}>{trend.map((t,i)=>{const val=t.stats[key];const prev=trend[i-1]?.stats[key];return <g key={t.year}>{i>0&&prev!=null&&val!=null&&<line x1={x(i-1)} y1={y(prev)} x2={x(i)} y2={y(val)} stroke={color} strokeWidth="2.4"/>}{val!=null&&<circle cx={x(i)} cy={y(val)} r="4" fill={color}><title>{t.year.slice(2)+' '+label+' '+fmt(val)}</title></circle>}</g>})}</g>)}
-  </svg><div className="bs-legend">{metrics.map(([label,,color])=><span key={label} style={{color}}>{label}</span>)}</div></div>
-}
-
 export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) {
   const [query,setQuery]=useState('')
   const [player,setPlayer]=useState('')
@@ -177,9 +166,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy}) 
       <label>Fase <select className="bs-select" value={phase} onChange={e=>setPhase(e.target.value)}><option value="">Alle fases</option>{phases.map(p=><option key={p}>{p}</option>)}</select></label></div>
       <p>{currentRows.length} geïmporteerde wedstrijden in selectie. Een onvolledig seizoen is geen volledig jaartotaal.</p>
       <Table headers={['PA','AB','H','BB','SO','HR','SB','AVG','OBP','SLG','K%','BB%']} rows={[[total.pa,total.ab,total.h,total.bb,total.so,total.hr,total.sb,fmt(total.avg),fmt(total.obp),fmt(total.slg),pct(total.so,total.pa),pct(total.bb,total.pa)]]}/>
-      <div className="bs-section-header"><div><p className="eyebrow orange">Ontwikkeling</p><h3>Trend per seizoen</h3><p>Vergelijk de beschikbare wedstrijddata over meerdere jaren.</p></div></div>
-      <TrendChart trend={trend}/>
-      <Table headers={['Seizoen','Wedstrijden','PA','AB','H','BB','SO','HR','SB','AVG','OBP','SLG','K%','BB%']} rows={trend.map(t=>t.games?[t.year.slice(2),t.games,t.stats.pa,t.stats.ab,t.stats.h,t.stats.bb,t.stats.so,t.stats.hr,t.stats.sb,fmt(t.stats.avg),fmt(t.stats.obp),fmt(t.stats.slg),pct(t.stats.so,t.stats.pa),pct(t.stats.bb,t.stats.pa)]:[t.year.slice(2),'Geen data',...Array(12).fill('—')])}/>
+      <PerformanceTrend trend={trend} year={year}/>
       <div className="bs-section-header"><div><p className="eyebrow orange">Wedstrijdanalyse</p><h3>Locatieanalyse</h3><p>Pitchpatronen en contactverdeling vanuit de opgeslagen Boxscore-data.</p></div><button className="secondary bs-button" disabled={loading} onClick={()=>loadLocations(player)}>{loading?'Locaties laden…':'Locaties vernieuwen'}</button></div>
       {loading&&<p role="status">Pitch- en slaggegevens uit de opgeslagen wedstrijden laden…</p>}
       {activeLocations&&<>
