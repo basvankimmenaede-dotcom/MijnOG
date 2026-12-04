@@ -125,24 +125,32 @@ export function SprayMap({plays,title,hitResult='all',onHitResult}) {
   const t=key=>'url(#'+uid+key+')'
   const fieldPath='M59 548 A564.2232142857143 564.2232142857143 0 0 1 1181 548 L662 970 Q620 1003 578 970 Z'
   const fieldInner='M70 539.9343333958592 A554.2232142857143 554.2232142857143 0 0 1 1170 539.9343333958592 L655 960 Q620 990 585 960 Z'
+  const infieldPath='M358 564 A277.316 277.316 0 0 1 881 564 L620 817 Z'
+  // Mowing stripes radiate from home plate; clip to the existing field shape.
+  const mowingPoint=angle=>{const a=angle*Math.PI/180;return [620+1500*Math.sin(a),817-1500*Math.cos(a)]}
   return <Frame eyebrow="MIJN OG / SCOUTING" heading="Hittinganalyse" title={title} subtitle="Spray chart · KNBSB referentieprojectie" actions={<span className="bs-location-chip">70 M · REFERENTIEHEK</span>}>
     <div className="bs-location-visual"><svg viewBox={sprayReference.viewBox} role="img" aria-label="Softbalveld met vaste projectie gereconstrueerd uit de KNBSB-spraychart; slagresultaten zijn de officiële registraties">
       <defs>
         <radialGradient id={uid+'background'}><stop stopColor="#344c35"/><stop offset="1" stopColor="#10221d"/></radialGradient>
         <radialGradient id={uid+'grass'} cx=".5" cy=".72" r=".77"><stop stopColor="#587b38"/><stop offset=".55" stopColor="#396d36"/><stop offset="1" stopColor="#234c31"/></radialGradient>
         <linearGradient id={uid+'dirt'} x2=".15" y2="1"><stop stopColor="#c2966b"/><stop offset="1" stopColor="#91603e"/></linearGradient>
-        <pattern id={uid+'stripes'} width="88" height="88" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)"><rect width="44" height="88" fill="#c5d891" opacity=".11"/></pattern>
         <clipPath id={uid+'fieldclip'}><path d={fieldInner}/></clipPath>
+        <clipPath id={uid+'infieldclip'}><path d={infieldPath}/></clipPath>
         <filter id={uid+'grain'} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" seed="9"/><feColorMatrix type="saturate" values="0"/></filter>
       </defs>
       <rect x="-20" y="-100" width="1320" height="1100" fill={t('background')}/>
       {Array.from({length:31},(_,i)=>{const a=(-83+i*166/30)*Math.PI/180;return <circle key={i} cx={620+Math.sin(a)*610} cy={609-Math.cos(a)*610} r={13+((i*13)%21)} fill={i%3===0?'#1b3729':'#162b23'} opacity=".65"/>})}
       <path d={fieldPath} fill="#b48b60"/>
       <path d={fieldInner} fill={t('grass')}/>
-      <path d={fieldInner} fill={t('stripes')}/>
+      <g clipPath={t('fieldclip')} aria-hidden="true">{Array.from({length:10},(_,i)=>{const a=-90+i*18,b=a+9;return <path key={i} d={'M620 817 L'+mowingPoint(a).join(' ')+' L'+mowingPoint(b).join(' ')+' Z'} fill="#c5d891" opacity=".13"/>})}</g>
       <rect x="50" y="40" width="1140" height="944" opacity=".09" filter={t('grain')} clipPath={t('fieldclip')} style={{mixBlendMode:'soft-light'}}/>
-      <path d="M358 564 A277.316 277.316 0 0 1 881 564 L620 817 Z" fill={t('dirt')}/>
-      <path d="M494 617 L583 524 Q620 548 657 524 L746 617 Q721 652 749 685 L659 776 H581 L491 685 Q519 652 494 617 Z" fill="#387a3c"/>
+      <path d={infieldPath} fill={t('dirt')}/>
+      <rect x="348" y="365" width="544" height="456" opacity=".12" filter={t('grain')} clipPath={t('infieldclip')} style={{mixBlendMode:'soft-light'}}/>
+      {/* Goat head from the existing OG crest, clipped to exclude the wordmark and baseball. */}
+      <svg x="570" y="283" width="100" height="104" viewBox="108 137 296 307" opacity=".17" aria-hidden="true" pointerEvents="none">
+        <defs><clipPath id={uid+'goatclip'}><path d="M225 140 C217 149 198 158 193 183 Q188 201 194 213 L203 216 Q149 213 112 239 Q141 236 155 247 Q172 254 192 245 L203 242 Q193 253 195 262 L186 270 Q194 277 199 290 Q199 313 213 338 Q223 358 224 376 Q228 397 242 402 L240 415 Q246 428 256 440 Q266 428 272 415 L269 402 Q283 397 288 376 Q289 358 299 338 Q313 313 313 290 Q318 277 326 270 L317 262 Q319 253 309 242 L320 245 Q340 254 357 247 Q371 236 400 239 Q363 213 309 216 L318 213 Q324 201 319 183 C314 158 295 149 287 140 Q301 161 289 188 Q284 201 280 209 Q256 203 232 209 Q228 201 223 188 Q211 161 225 140 Z"/></clipPath></defs>
+        <image href="/og-logo.png" x="0" y="0" width="512" height="512" preserveAspectRatio="xMidYMid meet" clipPath={t('goatclip')}/>
+      </svg>
       <circle cx="620" cy="656" r="30" fill="#b4865e"/>
       <circle cx="620" cy="656" r="30" stroke="#f4e3cb" strokeWidth="2" fill="none" opacity=".7"/>
       <rect x="609" y="653" width="22" height="6" rx="1" fill="#fdfcf3"/>
