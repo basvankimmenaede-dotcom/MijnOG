@@ -35,3 +35,10 @@
   .bs-location-kpis > div:nth-child(n+3) { border-top:1px solid #ffffff18; }
 }
 @media (prefers-reduced-motion: reduce) { .bs-location-point { transition:none; } }
+
+/* Interactive legends */
+.bs-filter-legend { gap:4px; padding:7px 8px; }
+.bs-filter-legend button { display:inline-flex; align-items:center; gap:5px; padding:6px 8px; min-height:32px; border:1px solid #ffffff25; border-radius:999px; background:transparent; color:#e7e9e6; font-size:11px; font-weight:650; white-space:nowrap; cursor:pointer; }
+.bs-filter-legend button[aria-pressed=true] { border-color:#ff9b50; background:#ff9b5022; color:#fff; }
+.bs-filter-legend button:hover { border-color:#ffffff80; }
+.bs-filter-legend button:focus-visible { outline:2px solid #ff9b50; outline-offset:2px; }

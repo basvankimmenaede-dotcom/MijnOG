@@ -105,9 +105,9 @@ export default function BoxscorePage() {
       <a className="brand-lockup" href="/"><img className="brand-logo" src="/og-logo.png" alt="Onze Gezellen"/><span className="brand-name">Mijn OG</span></a>
       <a className="bs-back" href="/">← Terug naar Mijn OG</a>
     </header>
-    <div className="bs-content">
+    <div className={'bs-content'+(view==='report'?' bs-prep-content':'')}>
       <div className="bs-heading">
-        <div><p className="eyebrow orange">Coaching · Boxscore</p><h1>Scouting</h1><p>Wedstrijddata, speelsterontwikkeling en locatieanalyse · {savedGames} opgeslagen wedstrijden</p></div>
+        <div>{view!=='report'&&<p className="eyebrow orange">Coaching · Boxscore</p>}<h1>Scouting</h1><p>{view!=='report'&&'Wedstrijddata, speelsterontwikkeling en locatieanalyse · '}{savedGames} opgeslagen wedstrijden</p></div>
         <button className="secondary bs-button" disabled={busy} onClick={()=>task(()=>refresh())}>{busy?'Bezig…':'Gegevens vernieuwen'}</button>
       </div>
       <nav className="bs-nav" aria-label="Boxscore navigatie">
@@ -120,7 +120,7 @@ export default function BoxscorePage() {
         {busy&&view!=='import'&&<button className="secondary bs-button" onClick={()=>{stop.current=true;setStatus('Stop na huidige actie…')}}>Stop lopende actie</button>}
       </div>}
       <section className="bs-panel" hidden={view!=='scouting'}><PlayerAnalysis seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
-      <section className="bs-panel" hidden={view!=='report'}><PlayerAnalysis reportMode seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
+      <section className="bs-panel bs-prep" hidden={view!=='report'}><PlayerAnalysis reportMode seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
       <section className="bs-panel" hidden={!analysisViews.includes(view)}><CompetitionAnalysis view={view} seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
       <section className="bs-panel" hidden={view!=='import'}>
         <div className="bs-section-header"><div><p className="eyebrow orange">Databeheer</p><h2>Wedstrijden importeren</h2><p>Alleen voor beheerders. Boxscore-data blijft gescheiden van iScore.</p></div></div>

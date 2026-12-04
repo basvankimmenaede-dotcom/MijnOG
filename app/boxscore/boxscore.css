@@ -105,3 +105,40 @@
 .bs-zone-preview span,.bs-zone-preview small { color:#57635c; font-size:11px; }
 .bs-zone-preview strong { font-family:"Barlow Condensed",Inter,sans-serif; font-size:31px; line-height:1; }
 @media (max-width:760px){.bs-report-grid {grid-template-columns:1fr;} .bs-nav {grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Compact match preparation, scoped to this view only. */
+.bs-prep-content { gap:10px; padding-block:14px; }
+.bs-prep-content .bs-heading h1 { font-size:32px; margin:0 0 3px; }
+.bs-prep-content .bs-nav { gap:4px; }
+.bs-prep-content .bs-nav button { min-height:36px; }
+.bs-prep { gap:10px; padding:clamp(10px,1.4vw,16px); }
+.bs-prep h2 { font-size:19px; }
+.bs-prep h3 { font-size:15px; }
+.bs-prep .bs-section-header { align-items:center; gap:6px; }
+.bs-prep .bs-section-header h2,.bs-prep .bs-section-header h3 { margin:0; }
+.bs-prep .bs-fields { gap:6px; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); }
+.bs-prep .bs-select,.bs-prep .bs-input { min-height:36px; padding:6px 9px; font-size:12px; }
+.bs-prep .bs-button { min-height:34px; padding:6px 10px; }
+.bs-prep .bs-player-header { padding:10px 12px; gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); align-items:center; }
+.bs-prep .bs-player-header h3 { font-size:clamp(24px,3vw,32px); }
+.bs-prep .bs-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+.bs-prep .bs-kpi { padding:7px; gap:2px; }
+.bs-prep .bs-player-header .bs-kpi strong { font-size:clamp(20px,3vw,27px); }
+.bs-prep .bs-map-section { border:0; padding:0; gap:6px; }
+.bs-prep .bs-maps { gap:8px; }
+.bs-prep .bs-location-head { padding:9px 10px 7px; gap:6px; }
+.bs-prep .bs-location-card .bs-location-heading h4 { font-size:22px; }
+.bs-prep .bs-location-toggle button { padding:6px 8px; }
+.bs-prep .bs-location-kpis>div { padding:7px 5px; gap:2px; }
+.bs-prep .bs-location-card .bs-location-kpis strong { font-size:25px; }
+.bs-prep .bs-location-note { padding:3px 10px 8px; }
+.bs-prep .bs-table th,.bs-prep .bs-table td { padding:6px 8px; }
+.bs-prep .bs-match-report { gap:10px; }
+.bs-prep .bs-report-block { padding:10px; gap:7px; border-radius:10px; }
+.bs-prep .bs-report-bars { gap:5px; }
+.bs-prep .bs-coverage { gap:5px; }
+.bs-prep .bs-season { padding:8px; gap:3px; }
+.bs-prep .bs-season strong { font-size:22px; }
+.bs-report-source-note { color:var(--muted); font-size:11px; }
+@media(max-width:760px){.bs-prep .bs-player-header{grid-template-columns:1fr;} .bs-prep .bs-fields{grid-template-columns:repeat(2,minmax(0,1fr));} .bs-prep .bs-location-kpis{grid-template-columns:repeat(4,minmax(0,1fr));}.bs-prep .bs-location-kpis>div:nth-child(n+3){border-top:0;}.bs-prep .bs-location-kpis>div:nth-child(2){border-right:1px solid #ffffff18;} }
+@media(max-width:350px){.bs-prep .bs-location-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.bs-prep .bs-location-kpis>div:nth-child(n+3){border-top:1px solid #ffffff18;}}
