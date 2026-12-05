@@ -29,47 +29,76 @@ function Frame({eyebrow,heading,title,subtitle,actions,children,compact=false}) 
   return <article className="bs-location-card"><header className="bs-location-head"><div className="bs-location-heading">{!compact&&<span>{eyebrow}</span>}<h4>{heading}</h4><p>{subtitle} · {title}</p></div>{actions}</header>{children}</article>
 }
 
-// A decorative, deliberately schematic catcher-view stadium. No data are baked into the artwork.
+// Catcher-perspective, textured night field based on the approved design.
+// All stadium artwork is decorative. Pitch positions and the schematic zone
+// remain independent of the field perspective.
 function Stadium({uid}) {
-  const t=(key)=>'url(#'+uid+key+')'
-  const trees=Array.from({length:44},(_,i)=>({x:-10+i*12.3,y:111+Math.sin(i*2.7)*12,r:12+((i*17)%19)}))
-  return <g aria-hidden="true">
+  const t=key=>'url(#'+uid+key+')'
+  const treeLayers=[0,1,2].flatMap(layer=>Array.from({length:42},(_,i)=>({
+    x:-8+i*13+Math.sin(i*12.13+layer*7)*9,
+    y:111+layer*9+Math.sin(i*3.17+layer)*7+Math.sin(i*.62)*9,
+    r:8+((i*13+layer*7)%13),layer
+  })))
+  const foliage=Array.from({length:112},(_,i)=>({x:(i*137.508)%520,y:106+Math.sin(i*3.17)*14+((i*11)%33),r:2+((i*7)%7)}))
+  const scratches=Array.from({length:155},(_,i)=>({x:(i*137.508)%520,y:203+((i*47.83)%245),length:1+((i*5.31)%13)}))
+  const boxes=['M133 316 L225 316 L219 390 L91 390 Z','M295 316 L387 316 L429 390 L301 390 Z']
+  const foulLines='M0 245 L133 316 M520 245 L387 316'
+  const plate='M235 342 H285 V351 L260 365 L235 351 Z'
+  return <g aria-hidden="true" pointerEvents="none">
     <defs>
-      <linearGradient id={uid+'sky'} x2="0" y2="1"><stop stopColor="#0d1a2e"/><stop offset=".62" stopColor="#3d5267"/><stop offset="1" stopColor="#cf8861"/></linearGradient>
-      <linearGradient id={uid+'grass'} x2="0" y2="1"><stop stopColor="#264831"/><stop offset="1" stopColor="#59763b"/></linearGradient>
-      <linearGradient id={uid+'dirt'} x2="0" y2="1"><stop stopColor="#966e4e"/><stop offset=".55" stopColor="#9b5b39"/><stop offset="1" stopColor="#53311f"/></linearGradient>
-      <radialGradient id={uid+'glow'}><stop stopColor="#fffbe0" stopOpacity=".9"/><stop offset=".14" stopColor="#fff4d5" stopOpacity=".36"/><stop offset="1" stopColor="#fff4d5" stopOpacity="0"/></radialGradient>
-      <radialGradient id={uid+'vignette'}><stop offset=".2" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".58"/></radialGradient>
-      <filter id={uid+'grain'} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" seed="12" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+      <linearGradient id={uid+'nightSky'} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#070e19"/><stop offset=".68" stopColor="#121e2c"/><stop offset="1" stopColor="#35444b"/></linearGradient>
+      <radialGradient id={uid+'skyHaze'} cx=".5" cy="1" r=".75"><stop stopColor="#c0bba0" stopOpacity=".18"/><stop offset="1" stopColor="#c0bba0" stopOpacity="0"/></radialGradient>
+      <linearGradient id={uid+'grassNight'} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#303d24"/><stop offset=".6" stopColor="#637747"/><stop offset="1" stopColor="#869254"/></linearGradient>
+      <linearGradient id={uid+'clay'} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#a96037"/><stop offset=".28" stopColor="#b96c40"/><stop offset=".62" stopColor="#a45b33"/><stop offset="1" stopColor="#744027"/></linearGradient>
+      <radialGradient id={uid+'clayLight'} cx=".5" cy=".2" r=".8"><stop stopColor="#ffd5a1" stopOpacity=".22"/><stop offset="1" stopColor="#ffd5a1" stopOpacity="0"/></radialGradient>
+      <radialGradient id={uid+'floodGlow'}><stop stopColor="#fffff3" stopOpacity=".9"/><stop offset=".14" stopColor="#fff8d8" stopOpacity=".43"/><stop offset=".4" stopColor="#f4e4c4" stopOpacity=".10"/><stop offset="1" stopColor="#e9e9d8" stopOpacity="0"/></radialGradient>
+      <radialGradient id={uid+'nightVignette'} cx=".5" cy=".48" r=".72"><stop offset=".30" stopColor="#000" stopOpacity="0"/><stop offset="1" stopColor="#050709" stopOpacity=".48"/></radialGradient>
+      <pattern id={uid+'fenceMesh'} width="5" height="7" patternUnits="userSpaceOnUse"><path d="M-2.5 0 L2.5 7 M2.5 0 L7.5 7 M-2.5 7 L2.5 0 M2.5 7 L7.5 0" fill="none" stroke="#969e90" strokeWidth=".35" opacity=".4"/></pattern>
+      <filter id={uid+'clayGrain'} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8 .65" numOctaves="3" seed="23" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+      <filter id={uid+'chalkRough'} x="-4%" y="-8%" width="108%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".32" numOctaves="2" seed="8" result="rough"/><feDisplacementMap in="SourceGraphic" in2="rough" scale="1.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+      <clipPath id={uid+'clayClip'}><path d="M0 193 Q260 179 520 193 V450 H0Z"/></clipPath>
     </defs>
-    <rect width="520" height="450" fill={t('sky')}/>
-    <path d="M0 94 Q90 60 163 89 T330 77 T520 94 V0 H0Z" fill="#19273b" opacity=".42"/>
-    <path d="M0 136 Q140 103 260 121 T520 116 V170 H0Z" fill="#1e3a32"/>
-    {trees.map((tr,i)=><circle key={i} cx={tr.x} cy={tr.y} r={tr.r} fill={i%3===0?'#142d27':'#142822'} opacity=".95"/>)}
-    <rect x="0" y="128" width="520" height="39" fill="#172a2c"/>
-    {Array.from({length:21},(_,i)=><line key={i} x1={i*26} x2={i*26} y1="130" y2="167" stroke="#51605a" opacity=".5"/>)}
-    <path d="M0 129 H520" stroke="#f1ca62" strokeWidth="3.2"/>
-    <text x="260" y="151" fill="#a4b0a7" opacity=".48" textAnchor="middle" fontSize="11" fontWeight="800" letterSpacing="2">MIJN OG</text>
-    {[74,446].map(x=><g key={x}>
-      <rect x={x-1.6} y="52" width="3.2" height="92" fill="#7e8d95"/>
-      <circle cx={x} cy="55" r="67" fill={t('glow')}/>
-      <rect x={x-16} y="46" width="32" height="19" rx="2" fill="#53646c"/>
-      {Array.from({length:8},(_,i)=><rect key={i} x={x-13+(i%4)*7} y={49+Math.floor(i/4)*7} width="5.6" height="5.6" rx="1" fill="#fffbed"/>)}
+    <rect width="520" height="450" fill={t('nightSky')}/>
+    <rect width="520" height="176" fill={t('skyHaze')}/>
+    <path d="M0 127 Q65 108 116 126 T223 120 T343 120 T520 119 V171 H0Z" fill="#192b25"/>
+    {treeLayers.map((tr,i)=><circle key={i} cx={tr.x} cy={tr.y} r={tr.r} fill={['#26372b','#1b2b21','#111f19'][tr.layer]} opacity=".98"/>)}
+    {foliage.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={p.r} fill={i%3===0?'#394b31':'#1f3326'} opacity={i%3===0?.34:.53}/>)}
+    <rect x="0" y="155" width="520" height="20" fill="#1e3028"/>
+    <rect x="0" y="155" width="520" height="20" fill={t('fenceMesh')}/>
+    {Array.from({length:27},(_,i)=><path key={i} d={'M'+i*20+' 154 V176'} stroke="#a0ab99" strokeWidth=".8" opacity=".55"/>)}
+    <path d="M0 155 H520" stroke="#dfa737" strokeWidth="1.6"/>
+    <path d="M0 156 H520" stroke="#f6d279" strokeWidth=".6"/>
+    <path d="M0 174 H520" stroke="#7d8b72" strokeWidth=".8" opacity=".65"/>
+    <g transform="translate(371 143)" opacity=".8"><path d="M4 13 V32 M24 13 V32" stroke="#7d8477" strokeWidth=".8"/><rect width="30" height="16" rx=".8" fill="#56625a" stroke="#a7aaa0" strokeWidth=".65"/><rect x="2" y="3" width="26" height="11" fill="#14231f"/><path d="M5 6 H12 M18 6 H25 M5 10 H11 M18 10 H25" stroke="#c7cdad" strokeWidth=".7"/></g>
+    {[67,453].map(x=><g key={x}>
+      <rect x={x-1.05} y="54" width="2.1" height="122" fill="#91958d"/>
+      <path d={'M'+(x+1.05)+' 54 V176'} stroke="#495550" strokeWidth=".8"/>
+      <circle cx={x} cy="54" r="66" fill={t('floodGlow')}/>
+      <rect x={x-15} y="45" width="30" height="17" rx="1.6" fill="#68736d"/>
+      {Array.from({length:8},(_,i)=><g key={i}><circle cx={x-10.5+(i%4)*7} cy={49+Math.floor(i/4)*7} r="4.3" fill="#fffdf3" opacity=".22"/><circle cx={x-10.5+(i%4)*7} cy={49+Math.floor(i/4)*7} r="2.7" fill="#fffef8"/></g>)}
     </g>)}
-    <rect y="167" width="520" height="101" fill={t('grass')}/>
-    {Array.from({length:7},(_,i)=><path key={i} d={'M0 '+(173+i*i*2.3)+' H520 V'+(176+i*i*2.3)+' H0Z'} fill="#b3c185" opacity=".12"/>)}
-    <path d="M0 250 Q260 192 520 250 V450 H0Z" fill={t('dirt')}/>
-    <path d="M0 251 Q260 196 520 251" fill="none" stroke="#c49b70" strokeWidth="2" opacity=".6"/>
-    <ellipse cx="260" cy="228" rx="38" ry="12" fill="#b48760" opacity=".75"/>
-    <ellipse cx="260" cy="228" rx="38" ry="12" fill="none" stroke="#e6d9c2" strokeWidth="1.3" opacity=".72"/>
-    <path d="M252 227 H268" stroke="#f5eee2" strokeWidth="2.6"/>
-    <path d="M230 422 L0 268 M290 422 L520 268" stroke="#f6eee0" strokeOpacity=".8" strokeWidth="3.4"/>
-    <path d="M204 411 L127 385 L163 353 L222 375 M316 411 L393 385 L357 353 L298 375" fill="none" stroke="#f9f2de" strokeWidth="2.4" strokeOpacity=".48"/>
-    <rect y="167" width="520" height="283" opacity=".1" filter={t('grain')} style={{mixBlendMode:'soft-light'}}/>
-    <rect width="520" height="450" fill={t('vignette')}/>
-    <g transform="translate(260 425) scale(.75) translate(-260 -425)"><ellipse cx="260" cy="425" rx="56" ry="8" fill="#1d1714" opacity=".45"/>
-    <path d="M216 407 H304 L300 424 L260 440 L220 424Z" fill="#e2ded1" stroke="#fff9ee" strokeWidth="1.8"/>
-    <path d="M216 407 H304 L300 424 L260 440 L220 424Z" fill="#c6b6a1" opacity=".16" filter={t('grain')}/></g>
+    <rect y="175" width="520" height="60" fill={t('grassNight')}/>
+    {[177,180,185,190].map((y,i)=><path key={i} d={'M0 '+y+' Q260 '+(y-2)+' 520 '+y+' V'+(y+2)+' H0Z'} fill="#b5bf83" opacity=".11"/>)}
+    <path d="M0 193 Q260 179 520 193 V450 H0Z" fill={t('clay')}/>
+    <g clipPath={t('clayClip')}>
+      <rect y="179" width="520" height="271" fill={t('clayLight')}/>
+      <rect y="179" width="520" height="271" opacity=".30" filter={t('clayGrain')} style={{mixBlendMode:'soft-light'}}/>
+      {Array.from({length:15},(_,i)=><ellipse key={i} cx="260" cy={211+i*.9} rx={91+i*23.5} ry={10+i*7.7} stroke={i%2?'#e4ad7e':'#7b452e'} strokeWidth={.65+(i%3)*.25} opacity={.13+(i%3)*.03} fill="none"/>)}
+      {scratches.map((s,i)=><path key={i} d={'M'+s.x+' '+s.y+' l'+s.length+' '+((i%5)-2)*.55} stroke={i%2?'#e7ac7d':'#673820'} strokeWidth=".65" opacity=".17" fill="none"/>)}
+    </g>
+    <path d="M0 193 Q260 179 520 193" stroke="#d7a27b" strokeWidth="1.1" fill="none" opacity=".68"/>
+    <ellipse cx="260" cy="211" rx="90" ry="11" fill="none" stroke="#eee3cf" strokeWidth="1.2" strokeOpacity=".87" filter={t('chalkRough')}/>
+    <path d="M252 226 H268" stroke="#f0e2d0" strokeWidth="2.5" strokeOpacity=".88"/>
+    <g fill="none" strokeLinecap="round" strokeLinejoin="miter" filter={t('chalkRough')}>
+      <path d={foulLines} stroke="#f3e7d5" strokeWidth="3" opacity=".91"/>
+      {boxes.map((d,i)=><path key={i} d={d} stroke="#f4e7d4" strokeWidth="3.3" opacity=".94"/>)}
+      <path d={foulLines} stroke="#fff9ee" strokeWidth=".8" strokeDasharray="1.5 2" opacity=".8"/>
+      {boxes.map((d,i)=><path key={i} d={d} stroke="#fff9ee" strokeWidth="1.3" strokeDasharray="2 2.5" opacity=".7"/>)}
+    </g>
+    <ellipse cx="260" cy="353" rx="29" ry="13" fill="#5c3626" opacity=".24"/>
+    <path d={plate} fill="#e1c4a2" stroke="#f3e2cc" strokeWidth="1.2"/>
+    <path d={plate} fill="#b98863" opacity=".16" filter={t('clayGrain')}/>
+    <rect width="520" height="450" fill={t('nightVignette')}/>
   </g>
 }
 
@@ -110,7 +139,7 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
         {[1,2].map(i=><g key={i} stroke="#f8fafc" strokeOpacity=".75" strokeWidth="1" strokeDasharray="4 3"><path d={'M '+(207+106*i/3)+' 130 V296'}/><path d={'M207 '+(130+166*i/3)+' H313'}/></g>)}
         <text x="260" y="119" textAnchor="middle" fill="#f3f5f2" fontSize="10" fontWeight="700" stroke="#182024" strokeWidth="2.5" paintOrder="stroke">SCHEMATISCHE STRIKEZONE</text>
       </g>
-      {sourceMode&&<text x="260" y="380" textAnchor="middle" fill="#d9dedb" fontSize="10">Broncodes · geen inside/outside</text>}
+      {sourceMode&&<text x="260" y="419" textAnchor="middle" fill="#f3eae2" fontSize="10" stroke="#42281f" strokeWidth="2.5" paintOrder="stroke">Broncodes · geen inside/outside</text>}
       {displayMode==='registrations'&&<g>
         <rect x="196" y="184" width="128" height="78" rx="9" fill="#111a21" fillOpacity=".85" stroke="#ffffff30"/>
         <text x="260" y="211" textAnchor="middle" fill="#ffb16b" fontSize="11" fontWeight="800" letterSpacing="1.2">STRIKE %</text>
