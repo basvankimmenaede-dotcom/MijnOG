@@ -5,7 +5,7 @@ import { eventKey, plateAppearancePitches } from '../../lib/boxscore-plate-appea
 import { battingTotals } from '../../lib/boxscore-import.mjs'
 import PerformanceTrend from './performance-trend'
 import MatchReport from './match-report'
-import {pitchOutcome,pitchOutcomeColors} from '../../lib/boxscore-match-report.mjs'
+import {pitchOutcome,pitchOutcomeColors,eventBatting} from '../../lib/boxscore-match-report.mjs'
 import { PitchMap, SprayMap } from './location-charts'
 import { classifyContact as resultOf, contactColors as hitColors, selectMatchup, contactTypeLabels, contactTypeLabel } from '../../lib/boxscore-scouting.mjs'
 import { buildPlayerIndex, identityFor, normalizePlayerName as normal } from '../../lib/boxscore-player-identity.mjs'
@@ -20,6 +20,13 @@ const locatedHit=p=>contact(p)&&num(p.hitdistance)>0&&num(p.hitpull)!=null&&Math
 
 function Table({headers,rows}) {
   return <div className="bs-table-wrap"><table className="bs-table"><thead><tr>{headers.map((h,i)=><th scope="col" key={i}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>
+}
+
+// Contact share uses all displayed contact actions. AVG uses official AB and H
+// only, so sacrifices are not counted as unsuccessful at-bats.
+function ContactCell({plays,total}){
+  const stats=eventBatting(plays)
+  return <div className="bs-contact-cell"><span>{pct(plays.length,total)}</span><small title={stats.h+' hits / '+stats.ab+' at-bats'}>AVG {fmt(stats.avg)} <span>({stats.h}/{stats.ab})</span></small></div>
 }
 
 function pitchDomain(plays) {
@@ -181,7 +188,13 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
         {!reportMode&&<><h4>Locatietrends per jaar</h4>
         <p>Slagrichting is gebaseerd op geregistreerde acties met bekende richting en afstand. Richtingszones: links &lt; −15, midden −15 t/m +15, rechts &gt; +15. Pitchcodes worden hieronder uitsluitend als technische brondata getoond; ze geven geen betrouwbare echte werplocaties aan.</p>
         <details><summary>Technische brondata en datadekking</summary><Table headers={['Seizoen','Pitchcodes bekend / totaal','Gem. hoogtecode','Gem. horizontale code','Contact bekend / totaal','Links','Midden','Rechts','Gem. bronafstand','Gem. launch (>0)']} rows={coverage.map(t=>{const average=(a,k)=>a.length?(a.reduce((s,p)=>s+Number(p[k]),0)/a.length).toFixed(1):'—';return activeLocations.byYear[t.y]?[t.y.slice(2),t.pl.length+' / '+t.p.length,average(t.pl,'pitchheight'),average(t.pl,'pitchoutside'),t.hl.length+' / '+t.h.length,pct(t.hl.filter(p=>Number(p.hitpull)<-15).length,t.hl.length),pct(t.hl.filter(p=>Math.abs(Number(p.hitpull))<=15).length,t.hl.length),pct(t.hl.filter(p=>Number(p.hitpull)>15).length,t.hl.length),average(t.hl,'hitdistance'),average(t.launch,'hitlaunch')]:[t.y.slice(2),activeLocations.errors.some(e=>e.startsWith(t.y.slice(2)+':'))?'Niet geladen':'Geen data',...Array(8).fill('—')]})}/></details>
-        <Table headers={['Seizoen','Contactacties','Grondbal','Line drive','Fly ball','Pop-up','Overig/onbekend']} rows={coverage.map(t=>activeLocations.byYear[t.y]?[t.y.slice(2),t.h.length,...[1,2,3,4].map(k=>pct(t.h.filter(p=>Number(p.hittype)===k).length,t.h.length)),pct(t.h.filter(p=>![1,2,3,4].includes(Number(p.hittype))).length,t.h.length)]:[t.y.slice(2),'Geen data',...Array(5).fill('—')])}/></>}
+        <Table headers={['Seizoen','Contactacties',role==='pitcher'?'AVG tegen':'AVG', 'Grondbal','Line drive','Fly ball','Pop-up','Overig/onbekend']} rows={coverage.map(t=>{
+          if(!activeLocations.byYear[t.y])return [t.y.slice(2),'Geen data',...Array(6).fill('—')]
+          const unrestricted=role==='batter'&&activeOpponent==='all'&&activeAgainst==='all'&&hand==='all'&&countFilter==='all'
+          const seasonStats=unrestricted?trend.find(s=>s.year===t.y)?.stats:eventBatting(bySeason(matchup,t.y))
+          return [t.y.slice(2),t.h.length,<div className="bs-contact-cell"><strong>{fmt(seasonStats?.avg)}</strong><small>{seasonStats?.h??0}/{seasonStats?.ab??0} H/AB</small></div>,...[1,2,3,4].map(k=><ContactCell plays={t.h.filter(p=>Number(p.hittype)===k)} total={t.h.length}/>),<ContactCell plays={t.h.filter(p=>![1,2,3,4].includes(Number(p.hittype)))} total={t.h.length}/>]
+        })}/>
+        <p className="bs-subtle">AVG per seizoen betreft de gekozen fase en gedeelde tegenstander-, pitcher-, hand- en countfilters, zonder beperking op contacttype of slagresultaat. Per contacttype: aandeel van de getoonde contactacties, plus AVG (H/AB). Sacrifices tellen niet mee als AB; bij nul AB staat een streepje.</p></>}
       </>}
       {reportMode&&<MatchReport key={player+'|'+year+'|'+phase} rows={currentRows} events={bySeason(matchup,year)} firstPitchEvents={bySeason(firstPitchMatchup,year)} loaded={!!activeLocations} complete={!!activeLocations&&!stale&&!activeLocations.errors.length} matchupLabel={[year==='all'?'Alle seizoenen':year.slice(2),phase||'Alle fases',activeOpponent||'Alle tegenstanders',activeAgainst==='all'?'Alle pitchers':againstOptions.get(activeAgainst)?.name,hand==='all'?'Alle werphanden':hand,countFilter==='all'?'Alle counts':countFilter].join(' · ')}/>}
       {!reportMode&&<><h4>Wedstrijden in selectie</h4>
