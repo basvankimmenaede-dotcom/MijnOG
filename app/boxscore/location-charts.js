@@ -42,7 +42,7 @@ function Stadium({uid}) {
   const foliage=Array.from({length:112},(_,i)=>({x:(i*137.508)%520,y:106+Math.sin(i*3.17)*14+((i*11)%33),r:2+((i*7)%7)}))
   const scratches=Array.from({length:155},(_,i)=>({x:(i*137.508)%520,y:203+((i*47.83)%245),length:1+((i*5.31)%13)}))
   const boxes=['M133 316 L225 316 L219 390 L91 390 Z','M295 316 L387 316 L429 390 L301 390 Z']
-  const foulLines='M0 245 L133 316 M520 245 L387 316'
+  const foulLines='M0 265 L133 316 M520 265 L387 316'
   const plate='M235 342 H285 V351 L260 365 L235 351 Z'
   return <g aria-hidden="true" pointerEvents="none">
     <defs>
@@ -88,7 +88,7 @@ function Stadium({uid}) {
     </g>
     <path d="M0 193 Q260 179 520 193" stroke="#d7a27b" strokeWidth="1.1" fill="none" opacity=".68"/>
     <ellipse cx="260" cy="211" rx="90" ry="11" fill="none" stroke="#eee3cf" strokeWidth="1.2" strokeOpacity=".87" filter={t('chalkRough')}/>
-    <path d="M252 226 H268" stroke="#f0e2d0" strokeWidth="2.5" strokeOpacity=".88"/>
+    <path d="M252 211 H268" stroke="#f0e2d0" strokeWidth="2.5" strokeOpacity=".88"/>
     <g fill="none" strokeLinecap="round" strokeLinejoin="miter" filter={t('chalkRough')}>
       <path d={foulLines} stroke="#f3e7d5" strokeWidth="3" opacity=".91"/>
       {boxes.map((d,i)=><path key={i} d={d} stroke="#f4e7d4" strokeWidth="3.3" opacity=".94"/>)}
