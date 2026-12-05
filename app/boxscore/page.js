@@ -124,6 +124,7 @@ export default function BoxscorePage() {
       <section className="bs-panel" hidden={!analysisViews.includes(view)}><CompetitionAnalysis view={view} seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
       <section className="bs-panel" hidden={view!=='import'}>
         <div className="bs-section-header"><div><p className="eyebrow orange">Databeheer</p><h2>Wedstrijden importeren</h2><p>Alleen voor beheerders. Boxscore-data blijft gescheiden van iScore.</p></div></div>
+        <div className="bs-coverage" aria-label="Datadekking per seizoen">{SEASONS.map(y=>{const s=allStates[y],n=s?.imported?.length||0,total=s?.schedule?.length||0;return <div className="bs-season" key={y}><strong>{y.slice(2)}</strong><span>{s?n+' / '+total+' wedstrijden':'Niet geladen'}</span><progress className="bs-progress" aria-label={'Dekking '+y.slice(2)} max={Math.max(1,total)} value={Math.min(n,Math.max(1,total))}/><small>{total?Math.round(n/total*100)+'% geïmporteerd':s?'Geen schema':'Gegevens vernieuwen'}</small></div>})}</div>
         <div className="bs-fields">{seasonField}</div>
         <label className="bs-check"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> Ik heb gecontroleerd dat geautomatiseerd ophalen en bewaren volgens de voorwaarden van de bron is toegestaan.</label>
         <div className="bs-actions"><button className="secondary bs-button" disabled={busy||!consent} onClick={loadSchedule}>Wedstrijdschema ophalen</button></div>
