@@ -69,3 +69,12 @@
     .bs-maps.bs-side-by-side:not(.bs-prep .bs-maps) > .bs-map-section { grid-row:1 / span 3; grid-template-rows:subgrid; }
   }
 }
+
+/* Continuous pitch density. The outcome legend below remains a separate filter. */
+.bs-heat-scale { padding:9px 13px 10px; display:grid; gap:5px; background:#101513; border-top:1px solid #ffffff20; }
+.bs-heat-scale-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:3px 8px; font-size:11px; }
+.bs-location-card .bs-heat-scale-head strong { color:#f4f4ef; font-weight:750; }
+.bs-heat-scale-head span,.bs-heat-scale-labels,.bs-heat-scale small { color:#bec8c2; font-size:10px; line-height:1.45; }
+.bs-heat-ramp { height:8px; border:1px solid #ffffff30; border-radius:999px; }
+.bs-heat-scale-labels { display:flex; justify-content:space-between; }
+.bs-heat-scale small { display:block; }
