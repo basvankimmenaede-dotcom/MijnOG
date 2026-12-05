@@ -23,7 +23,42 @@ function FirstPitch({events}){
     {s.unknown>0&&<small className="bs-report-source-note">{s.unknown} onbekende pitchuitkomsten buiten de percentages</small>}
   </div>
 }
-export default function MatchReport({rows,events,firstPitchEvents=events,loaded,complete,matchupLabel}){
+function StealPattern({attempts,official,loaded}){
+  const total=official.sb+official.cs
+  if(!total)return <div className="bs-report-block"><h3>Stealpatroon</h3><p>Geen officiële stealpogingen in deze selectie.</p></div>
+  if(!loaded)return <div className="bs-report-block"><h3>Stealpatroon</h3><p>Laad of vernieuw de wedstrijdacties voor de timing van de stealpogingen.</p></div>
+  const byPitch=attempts.filter(a=>Number.isSafeInteger(a.pitchNumber)&&a.pitchNumber>0)
+  const byCount=attempts.filter(a=>a.count!=null)
+  const byOutcome=attempts.filter(a=>a.pitchOutcome!=null)
+  const first=byPitch.filter(a=>a.pitchNumber===1).length
+  const zero=byCount.filter(a=>a.count==='0-0').length
+  const tally=(list,key,order)=>{
+    const groups=new Map()
+    for(const a of list){const k=a[key];const group=groups.get(k)||{label:k,sb:0,cs:0,n:0};if(a.result==='SB')group.sb++;else if(a.result==='CS')group.cs++;group.n++;groups.set(k,group)}
+    return [...groups.values()].sort(order||((a,b)=>b.n-a.n||String(a.label).localeCompare(String(b.label),'nl')))
+  }
+  const pitchGroups=tally(byPitch,'pitchNumber',(a,b)=>a.label-b.label)
+  const countGroups=tally(byCount,'count')
+  const outcomeGroups=tally(byOutcome,'pitchOutcome')
+  const tableRows=(groups,denom,formatter=x=>x)=>groups.map(r=>[formatter(r.label),r.sb,r.cs,r.n,pct(r.n,denom),pct(r.sb,r.n)])
+  const head=['','SB','CS','Pogingen','Aandeel','SB%']
+  const bases={ '1st':'1B','2nd':'2B','3rd':'3B',home:'Thuis' }
+  const maxPitch=Math.max(1,...pitchGroups.map(r=>r.n))
+  return <div className="bs-report-block">
+    <div className="bs-section-header"><div><h3>Stealpatroon · op welke pitch?</h3><p>Timing binnen de slagbeurt van de slagvrouw aan slag, niet vanaf het bereiken van een honk.</p></div><small className="bs-report-source-note">{attempts.length} / {total} pogingen herleid</small></div>
+    <div className="bs-coverage"><Metric label="1e pitch" value={pct(first,byPitch.length)} detail={first+' / '+byPitch.length+' met pitchnummer'}/><Metric label="Bij 0-0" value={pct(zero,byCount.length)} detail={zero+' / '+byCount.length+' bekende counts'}/><Metric label="Vaakste count" value={countGroups[0]?.label||'—'} detail={countGroups[0]?countGroups[0].n+' pogingen':''}/><Metric label="Timing bekend" value={pct(byPitch.length,total)} detail={byPitch.length+' / '+total+' officieel'}/></div>
+    {byPitch.length>0&&<div className="bs-report-bars" aria-label="Verdeling van stealpogingen per pitchnummer">{pitchGroups.map(g=><div className="bs-report-bar" key={g.label}><span>Pitch {g.label}</span><div className="bs-report-track"><div style={{width:(100*g.n/maxPitch)+'%',background:'var(--og-orange,#f36f21)'}}/></div><strong>{g.n} · {pct(g.n,byPitch.length)}</strong></div>)}</div>}
+    <div className="bs-report-grid">
+      <div><h4>Per pitchnummer</h4>{pitchGroups.length?<Table headers={['Pitch',...head.slice(1)]} rows={tableRows(pitchGroups,byPitch.length,n=>n)}/>:<p>Geen betrouwbaar pitchnummer.</p>}</div>
+      <div><h4>Per count vóór pitch</h4>{countGroups.length?<Table headers={['Count',...head.slice(1)]} rows={tableRows(countGroups,byCount.length)}/>:<p>Geen betrouwbare count.</p>}</div>
+    </div>
+    <h4>Pitchuitkomst tijdens de steal</h4>
+    {outcomeGroups.length?<Table headers={['Uitkomst',...head.slice(1)]} rows={tableRows(outcomeGroups,byOutcome.length)}/>:<p>Geen bekende pitchuitkomst.</p>}
+    <small className="bs-report-source-note">Aandelen zijn percentages van bekende stealpogingen, niet de kans dat ze steelt wanneer ze op een honk staat. {total-attempts.length>0?(total-attempts.length)+' officiële pogingen konden niet individueel worden herleid. ':''}{total-byPitch.length>0?(total-byPitch.length)+' pogingen zonder betrouwbaar pitchnummer. ':''}{total-byCount.length>0?(total-byCount.length)+' pogingen zonder betrouwbare count. ':''}{byPitch.length<10?'Kleine steekproef; voorzichtig interpreteren. ':''}Fysieke pitchlocatie en pitchtype zijn niet betrouwbaar beschikbaar.</small>
+    {attempts.length>0&&<details><summary>Alle herleide stealpogingen ({attempts.length})</summary><Table headers={['Datum','Tegenstander','Pitcher','Inning','Pitch','Count','Uitkomst','SB/CS','Honk (registratie)']} rows={[...attempts].sort((a,b)=>String(b.game_date).localeCompare(String(a.game_date))||Number(a.event_id)-Number(b.event_id)).map(a=>[dateLabel(String(a.game_date||'').slice(0,10)),a.pitcher_team||'—',a.pitcher_name||'—',a.inning??'—',a.pitchNumber??'—',a.count??'—',a.pitchOutcome??'—',a.result,(bases[a.base]||a.base)+' · '+a.action])}/></details>}
+  </div>
+}
+export default function MatchReport({rows,events,firstPitchEvents=events,stealAttempts=[],stealLoaded=false,loaded,complete,matchupLabel}){
   const [endOverride,setEndOverride]=useState('')
   const total=battingTotals(rows),latest=latestGameDate(rows),end=endOverride||latest
   const form=recentForm(rows,end)
@@ -34,6 +69,7 @@ export default function MatchReport({rows,events,firstPitchEvents=events,loaded,
   return <div className="bs-match-report">
     <h3>Loopspel · seizoen/fase</h3>
     <div className="bs-coverage"><Metric label="Stealpogingen" value={total.sb+total.cs}/><Metric label="SB" value={total.sb}/><Metric label="CS" value={total.cs}/><Metric label="SB%" value={pct(total.sb,total.sb+total.cs)}/></div>
+    <StealPattern attempts={stealAttempts} official={total} loaded={stealLoaded}/>
     <div className="bs-report-block">
       <div className="bs-section-header"><div><h3>Vorm · afgelopen 21 dagen</h3></div></div>
       <div className="bs-fields"><label>Peildatum<input className="bs-input" type="date" value={end} onChange={e=>setEndOverride(e.target.value)}/></label><div className="bs-actions"><button className="secondary bs-button" onClick={()=>setEndOverride('')}>Laatste wedstrijd</button><button className="secondary bs-button" onClick={()=>{const d=new Date();setEndOverride(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}}>Vandaag</button></div></div>
