@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { battingTotals } from '../../lib/boxscore-import.mjs'
+import { battingGames, sortGames, dated, dateLabel, period, trendPoints, gameOpponent } from '../../lib/boxscore-performance-trend.mjs'
 
 const metrics=[
   {key:'avg',label:'AVG',name:'Slaggemiddelde',color:'#d95712'},
@@ -18,54 +19,68 @@ const delta=(before,after,metric)=>{
   if(Math.round(absolute*(metric.percent?1000:1000))===0)return metric.percent?'0,0 pp':'.000'
   return (diff>0?'+':'−')+text
 }
-const gameDate=row=>String(row.game?.game_date||'').slice(0,10)
-const dated=row=>/^\d{4}-\d{2}-\d{2}$/.test(gameDate(row))&&Number.isFinite(Date.parse(gameDate(row)))
-const dateLabel=row=>{const d=gameDate(row);return d.slice(8,10)+'-'+d.slice(5,7)}
-const period=rows=>rows.length?dateLabel(rows[0])+' t/m '+dateLabel(rows[rows.length-1]):'—'
-const battingGames=rows=>rows.filter(r=>Number(r.stats?.pa)>0)
-const sortGames=rows=>[...rows].sort((a,b)=>gameDate(a).localeCompare(gameDate(b))||Number(a.game?.game_id)-Number(b.game?.game_id))
 
 function Table({headers,rows}) {
   return <div className="bs-table-wrap"><table className="bs-table"><thead><tr>{headers.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div>
 }
 
-function FormChart({points,metric,windowSize}) {
+function FormChart({points,metric,mode}) {
+  const [hoverDate,setHoverDate]=useState(null)
+  const [pinnedDate,setPinnedDate]=useState(null)
   const values=points.map(p=>p.stats[metric.key]).filter(v=>v!=null&&Number.isFinite(v))
-  if(values.length<2)return <div className="bs-empty"><h3>Nog geen vormcurve</h3><p>Minimaal twee volledige vensters met een berekenbare waarde nodig. Kies een kleiner venster of importeer meer wedstrijden.</p></div>
+  if(!values.length)return <div className="bs-empty"><h3>Nog geen vormcurve</h3><p>Geen berekenbare waarde voor deze periode. Kies een kleiner venster of importeer meer wedstrijden.</p></div>
+  const cumulative=mode==='season'
   const max=Math.max(.2,Math.ceil(Math.max(...values)/.1)*.1)
-  const x=i=>50+i*485/Math.max(1,points.length-1)
+  const times=points.map(p=>Date.parse(p.date+'T00:00:00Z'))
+  const span=times.at(-1)-times[0]
+  const x=i=>span?50+(times[i]-times[0])/span*485:292.5
   const y=v=>158-v/max*132
   const labelIndices=new Set([0,points.length-1])
-  for(let i=1;i<4;i++)labelIndices.add(Math.round(i*(points.length-1)/4))
+  let lastLabel=x(0)
+  for(let i=1;i<points.length-1;i++)if(x(i)-lastLabel>=88&&x(points.length-1)-x(i)>=65){labelIndices.add(i);lastLabel=x(i)}
   const lastIndex=points.findLastIndex(p=>p.stats[metric.key]!=null)
+  const activeIndex=points.findIndex(p=>p.date===(hoverDate||pinnedDate))
+  const active=points[activeIndex]
+  const toggle=date=>setPinnedDate(old=>old===date?null:date)
   return <div className="bs-chart-card">
-    <strong>{metric.label} · voortschrijdend over {windowSize} wedstrijden</strong>
-    <svg viewBox="0 0 610 198" role="img" aria-label={metric.name+' per '+windowSize+' opeenvolgende gespeelde wedstrijden'} style={{display:'block',width:'100%',maxHeight:280}}>
-      {[0,.25,.5,.75,1].map(f=><g key={f}><line x1="50" x2="535" y1={y(max*f)} y2={y(max*f)} stroke="#e8e4df"/><text x="43" y={y(max*f)+4} fontSize="11" textAnchor="end" fill="#6b6762">{metric.percent?Math.round(max*f*100)+'%':(max*f).toFixed(2)}</text></g>)}
-      {points.map((p,i)=>{const v=p.stats[metric.key],prev=points[i-1]?.stats[metric.key];return <g key={i}>
-        {labelIndices.has(i)&&<text x={x(i)} y="181" fontSize="11" textAnchor="middle" fill="#6b6762">{dateLabel(p.last)}</text>}
-        {i>0&&prev!=null&&v!=null&&<line x1={x(i-1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke={metric.color} strokeWidth="2.6" strokeLinecap="round"/>}
-        {v!=null&&<circle cx={x(i)} cy={y(v)} r={i===lastIndex?4.8:3.3} fill={metric.color}><title>{p.period+' · '+format(v,metric)+' · '+p.stats.pa+' PA / '+p.stats.ab+' AB'}</title></circle>}
-        {i===lastIndex&&v!=null&&<text x={x(i)+9} y={y(v)+4} fontSize="12" fontWeight="700" fill={metric.color}>{format(v,metric)}</text>}
-      </g>})}
-    </svg>
-    <small>Elk punt wordt opnieuw berekend uit de opgetelde statistieken van de laatste {windowSize} geïmporteerde wedstrijden met PA, niet uit een gemiddelde van percentages. De horizontale as volgt wedstrijdvolgorde; de datum is die van de laatste wedstrijd in elk venster.</small>
+    <strong>{metric.label} · {cumulative?'cumulatief vanaf de seizoensstart':'voortschrijdend over '+mode+' wedstrijden'}</strong>
+    <div className="bs-trend-plot">
+      <svg viewBox="0 0 610 198" role="group" aria-label={metric.name+' per wedstrijddag. Kies een datum om de tegenstanders te bekijken.'} style={{display:'block',width:'100%'}} onPointerLeave={()=>setHoverDate(null)}>
+        {[0,.25,.5,.75,1].map(f=><g key={f}><line x1="50" x2="535" y1={y(max*f)} y2={y(max*f)} stroke="#e8e4df"/><text x="43" y={y(max*f)+4} fontSize="11" textAnchor="end" fill="#6b6762">{metric.percent?Math.round(max*f*100)+'%':(max*f).toFixed(2)}</text></g>)}
+        {points.map((p,i)=>{const v=p.stats[metric.key],prev=points[i-1]?.stats[metric.key];return <g key={p.date}>
+          {labelIndices.has(i)&&<text x={x(i)} y="181" fontSize="11" textAnchor="middle" fill="#6b6762">{dateLabel(p.last)}</text>}
+          {i>0&&prev!=null&&v!=null&&<line x1={x(i-1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke={metric.color} strokeWidth="2.6" strokeLinecap="round"/>}
+          {v!=null&&<circle cx={x(i)} cy={y(v)} r={i===lastIndex?4.8:3.3} fill={metric.color}/>}
+          {i===lastIndex&&v!=null&&<text x={x(i)+9} y={y(v)+4} fontSize="12" fontWeight="700" fill={metric.color}>{format(v,metric)}</text>}
+        </g>})}
+        {active&&<g pointerEvents="none"><line x1={x(activeIndex)} x2={x(activeIndex)} y1="15" y2="167" stroke={metric.color} strokeWidth="1.3" strokeDasharray="4 3"/>{active.stats[metric.key]!=null&&<circle cx={x(activeIndex)} cy={y(active.stats[metric.key])} r="6.5" stroke="white" strokeWidth="2" fill={metric.color}/>}</g>}
+        {points.map((p,i)=>{
+          const left=i===0?36:(x(i-1)+x(i))/2
+          const right=i===points.length-1?550:(x(i)+x(i+1))/2
+          return <rect key={p.date} className="bs-trend-hit" x={left} y="10" width={right-left} height="180" fill="transparent" tabIndex={0} role="button" aria-pressed={pinnedDate===p.date} aria-label={p.date+' · '+format(p.stats[metric.key],metric)+' · '+p.dayGames.map(gameOpponent).join(', ')} onPointerEnter={e=>{if(e.pointerType!=='touch')setHoverDate(p.date)}} onFocus={()=>setHoverDate(p.date)} onBlur={()=>setHoverDate(null)} onClick={()=>toggle(p.date)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(p.date)}else if(e.key==='Escape'){setHoverDate(null);setPinnedDate(null)}}}><title>{p.date+' · '+format(p.stats[metric.key],metric)+' · '+p.dayGames.map(gameOpponent).join(', ')}</title></rect>
+        })}
+      </svg>
+      {active&&<div className="bs-trend-tooltip" style={{left:(x(activeIndex)/610*100)+'%',transform:x(activeIndex)>305?'translateX(-100%)':undefined}} role="status">
+        <strong>{active.date.split('-').reverse().join('-')} · {active.dayGames.length} {active.dayGames.length===1?'wedstrijd':'wedstrijden'}</strong>
+        <div className="bs-trend-tooltip-total"><span>{cumulative?'Seizoen t/m datum':'Laatste '+mode+' wedstrijden'}</span><b>{metric.label} {format(active.stats[metric.key],metric)}</b><small>{active.games} wedstrijden · {active.stats.h} H / {active.stats.ab} AB · {active.stats.pa} PA</small></div>
+        {active.dayGames.map((row,i)=><div className="bs-trend-game" key={row.game?.game_id??i}><b>vs. {gameOpponent(row)}</b><small>{row.stats?.h??0} H / {row.stats?.ab??0} AB · {row.stats?.pa??0} PA · {metric.label} {format(battingTotals([row])[metric.key],metric)}</small></div>)}
+        {active.dayGames.length>1&&<small>Dag totaal: {active.dayStats.h} H / {active.dayStats.ab} AB · {metric.label} {format(active.dayStats[metric.key],metric)}</small>}
+      </div>}
+    </div>
+    <small>Hover of tik op een datum voor de tegenstander(s) en de cijfers per wedstrijd. {cumulative?'Elk punt bevat alle wedstrijden met PA vanaf de start van het geselecteerde seizoen en de gekozen fase.':'Elk punt bevat de laatste '+mode+' wedstrijden met PA t/m die datum.'} Doubleheaders worden samengevoegd op datum. De gemiddelden zijn gebaseerd op opgetelde statistieken, niet op het gemiddelde van wedstrijdpercentages.</small>
   </div>
 }
 
 export default function PerformanceTrend({trend,year}) {
-  const [windowSize,setWindowSize]=useState(5)
+  const [mode,setMode]=useState('season')
+  const windowSize=mode==='season'?5:Number(mode)
   const [metricKey,setMetricKey]=useState('avg')
   const metric=metrics.find(m=>m.key===metricKey)||metrics[0]
   const available=trend.filter(t=>battingGames(t.rows).length>0)
   const active=year==='all'?available[available.length-1]:trend.find(t=>t.year===year)
   const eligible=battingGames(active?.rows||[])
   const games=sortGames(eligible.filter(dated))
-  const points=[]
-  for(let i=windowSize-1;i<games.length;i++){
-    const rows=games.slice(i-windowSize+1,i+1)
-    points.push({stats:battingTotals(rows),last:rows[rows.length-1],period:period(rows)})
-  }
+  const points=trendPoints(games,mode)
   const recent=games.slice(-windowSize)
   const previous=games.length>=windowSize*2?games.slice(-windowSize*2,-windowSize):[]
   const last=battingTotals(recent),prior=battingTotals(previous)
@@ -74,15 +89,15 @@ export default function PerformanceTrend({trend,year}) {
   const earlier=comparisonRows.at(-2),later=comparisonRows.at(-1)
 
   return <>
-    <div className="bs-section-header"><div><p className="eyebrow orange">Ontwikkeling</p><h3>Vorm binnen het seizoen{active?' · '+active.year.slice(2):''}</h3><p>Hoe presteert de speelster recent ten opzichte van eerdere wedstrijden?</p></div></div>
+    <div className="bs-section-header"><div><p className="eyebrow orange">Ontwikkeling</p><h3>Vorm binnen het seizoen{active?' · '+active.year.slice(2):''}</h3><p>Volg de cumulatieve prestaties door het seizoen of bekijk de recente vorm.</p></div></div>
     {!games.length?<div className="bs-empty"><h3>Geen vormdata</h3><p>Er zijn geen gedateerde wedstrijden met slagbeurten in deze selectie.</p></div>:<>
       <div className="bs-fields">
-        <label>Periode<select className="bs-select" value={windowSize} onChange={e=>setWindowSize(Number(e.target.value))}>{[3,5,10].map(n=><option key={n} value={n}>{n} wedstrijden</option>)}</select></label>
+        <label>Periode<select className="bs-select" value={mode} onChange={e=>setMode(e.target.value)}><option value="season">Hele seizoen</option>{[3,5,10].map(n=><option key={n} value={String(n)}>{n} wedstrijden</option>)}</select></label>
         <label>Statistiek<select className="bs-select" value={metricKey} onChange={e=>setMetricKey(e.target.value)}>{metrics.map(m=><option key={m.key} value={m.key}>{m.label} · {m.name}</option>)}</select></label>
       </div>
       {year==='all'&&<p>Vormanalyse toont het meest recente seizoen met slagdata. Kies bovenaan een ander seizoen om diens vorm te bekijken.</p>}
-      <FormChart points={points} metric={metric} windowSize={windowSize}/>
-      <h4>Recente vorm</h4>
+      <FormChart key={(active?.year||'')+'|'+mode+'|'+metricKey} points={points} metric={metric} mode={mode}/>
+      <h4>{mode==='season'?'Recente vorm · laatste 5 wedstrijden':'Recente vorm'}</h4>
       <div className="bs-fields">
         <div className="bs-season"><span>Laatste {recent.length} wedstrijden</span><strong>{format(last[metric.key],metric)}</strong><small>{period(recent)} · {last.pa} PA / {last.ab} AB</small></div>
         <div className="bs-season"><span>Vorige {windowSize} wedstrijden</span><strong>{canCompare?format(prior[metric.key],metric):'—'}</strong><small>{canCompare?period(previous)+' · '+prior.pa+' PA / '+prior.ab+' AB':'Nog onvoldoende wedstrijden'}</small></div>
