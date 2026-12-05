@@ -142,3 +142,20 @@
 .bs-report-source-note { color:var(--muted); font-size:11px; }
 @media(max-width:760px){.bs-prep .bs-player-header{grid-template-columns:1fr;} .bs-prep .bs-fields{grid-template-columns:repeat(2,minmax(0,1fr));} .bs-prep .bs-location-kpis{grid-template-columns:repeat(4,minmax(0,1fr));}.bs-prep .bs-location-kpis>div:nth-child(n+3){border-top:0;}.bs-prep .bs-location-kpis>div:nth-child(2){border-right:1px solid #ffffff18;} }
 @media(max-width:350px){.bs-prep .bs-location-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.bs-prep .bs-location-kpis>div:nth-child(n+3){border-top:1px solid #ffffff18;}}
+
+/* Date hover/tap in the season trend chart */
+.bs-trend-plot { position:relative; min-width:0; }
+.bs-trend-plot svg { overflow:visible; }
+.bs-trend-hit { cursor:crosshair; outline:none; }
+.bs-trend-hit:focus-visible { stroke:#d95712; stroke-dasharray:3 3; stroke-opacity:.7; }
+.bs-trend-tooltip { position:absolute; top:4px; z-index:4; pointer-events:none; display:grid; gap:7px; width:max-content; max-width:min(310px,86%); background:#17251f; color:#f7faf8; border:1px solid #536459; border-radius:11px; padding:11px 13px; box-shadow:0 6px 22px #0002; font-size:12px; line-height:1.35; }
+.bs-trend-tooltip strong { font-size:12px; }
+.bs-trend-tooltip small { display:block; color:#d5dfd9; font-size:11px; }
+.bs-trend-tooltip-total { display:grid; gap:3px; }
+.bs-trend-tooltip-total > span { color:#bcd3c4; font-size:10px; text-transform:uppercase; letter-spacing:.04em; }
+.bs-trend-tooltip-total > b { color:#ffd2af; font-size:17px; }
+.bs-trend-game { border-top:1px solid #ffffff24; padding-top:6px; display:grid; gap:3px; }
+.bs-trend-game > b { overflow-wrap:anywhere; }
+@media (max-width:620px) {
+  .bs-trend-tooltip { position:static; transform:none!important; max-width:none; width:100%; box-sizing:border-box; margin-top:4px; }
+}
