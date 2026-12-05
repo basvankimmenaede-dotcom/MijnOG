@@ -106,6 +106,11 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
     void loadLocations(id)
   }
   const activeLocations=locations?.id===player?locations:null
+  // Baserunning uses the same season/phase selection as official SB/CS,
+  // not the batter's pitch or contact filters.
+  const stealGameKeys=new Set(currentRows.map(r=>r.season+':'+r.game.game_id))
+  const stealAttempts=activeLocations?Object.entries(activeLocations.byYear).flatMap(([season,data])=>(data.stealAttempts||[]).filter(a=>stealGameKeys.has(season+':'+a.game_id)).map(a=>({...a,season}))):[]
+  const stealLoaded=!!activeLocations&&Object.values(activeLocations.byYear).some(data=>Array.isArray(data.stealAttempts))
   const events=activeLocations?Object.entries(activeLocations.byYear).flatMap(([season,data])=>data.plays.map(p=>({...p,season,batter_key:identityFor(aliasMap,season,p.batterid),pitcher_key:identityFor(aliasMap,season,p.pitcherid)}))).filter(p=>!phase||p.phase===phase):[]
   const roleEvents=selectMatchup(events,{player,role})
   const scope=roleEvents.filter(p=>compare||year==='all'||p.season===year)
@@ -195,7 +200,7 @@ export default function PlayerAnalysis({seasons,allStates,api,onOpenGame,busy,re
         })}/>
         <p className="bs-subtle">AVG per seizoen betreft de gekozen fase en gedeelde tegenstander-, pitcher-, hand- en countfilters, zonder beperking op contacttype of slagresultaat. Per contacttype: aandeel van de getoonde contactacties, plus AVG (H/AB). Sacrifices tellen niet mee als AB; bij nul AB staat een streepje.</p></>}
       </>}
-      {reportMode&&<MatchReport key={player+'|'+year+'|'+phase} rows={currentRows} events={bySeason(matchup,year)} firstPitchEvents={bySeason(firstPitchMatchup,year)} loaded={!!activeLocations} complete={!!activeLocations&&!stale&&!activeLocations.errors.length} matchupLabel={[year==='all'?'Alle seizoenen':year.slice(2),phase||'Alle fases',activeOpponent||'Alle tegenstanders',activeAgainst==='all'?'Alle pitchers':againstOptions.get(activeAgainst)?.name,hand==='all'?'Alle werphanden':hand,countFilter==='all'?'Alle counts':countFilter].join(' · ')}/>}
+      {reportMode&&<MatchReport key={player+'|'+year+'|'+phase} rows={currentRows} events={bySeason(matchup,year)} firstPitchEvents={bySeason(firstPitchMatchup,year)} stealAttempts={stealAttempts} stealLoaded={stealLoaded} loaded={!!activeLocations} complete={!!activeLocations&&!stale&&!activeLocations.errors.length} matchupLabel={[year==='all'?'Alle seizoenen':year.slice(2),phase||'Alle fases',activeOpponent||'Alle tegenstanders',activeAgainst==='all'?'Alle pitchers':againstOptions.get(activeAgainst)?.name,hand==='all'?'Alle werphanden':hand,countFilter==='all'?'Alle counts':countFilter].join(' · ')}/>}
       {!reportMode&&<><h4>Wedstrijden in selectie</h4>
       <Table headers={['Seizoen','Datum','Wedstrijd','PA','H','BB','SO','HR','Pitches gegooid','']} rows={[...currentRows].sort((a,b)=>String(b.game.game_date).localeCompare(String(a.game.game_date))).map(p=>[p.season.slice(2),p.game.game_date?.slice(0,10),p.game.home_team+' – '+p.game.away_team,p.stats.pa,p.stats.h,p.stats.bb,p.stats.so,p.stats.hr,p.stats.pitch_pitches,<button disabled={busy} onClick={()=>onOpenGame(p.game.game_id,p.season,Number(p.id))} >Play-by-play</button>])}/></>}
     </>}
