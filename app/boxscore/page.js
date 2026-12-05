@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import PlayerAnalysis from './player-analysis'
 import CompetitionAnalysis from './competition-analysis'
+import ScoutingExport from './scouting-export'
 import './boxscore.css'
 
 const SEASONS=[2024,2025,2026,2027].map(y=>'sb'+y)
@@ -120,7 +121,7 @@ export default function BoxscorePage() {
         {busy&&view!=='import'&&<button className="secondary bs-button" onClick={()=>{stop.current=true;setStatus('Stop na huidige actie…')}}>Stop lopende actie</button>}
       </div>}
       <section className="bs-panel" hidden={view!=='scouting'}><PlayerAnalysis seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
-      <section className="bs-panel bs-prep" hidden={view!=='report'}><PlayerAnalysis reportMode seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
+      <section className="bs-panel bs-prep" hidden={view!=='report'}>{view==='report'&&<ScoutingExport seasons={SEASONS} allStates={allStates} api={api} busy={busy}/>}<PlayerAnalysis reportMode seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
       <section className="bs-panel" hidden={!analysisViews.includes(view)}><CompetitionAnalysis view={view} seasons={SEASONS} allStates={allStates} api={api} onOpenGame={openGame} busy={busy}/></section>
       <section className="bs-panel" hidden={view!=='import'}>
         <div className="bs-section-header"><div><p className="eyebrow orange">Databeheer</p><h2>Wedstrijden importeren</h2><p>Alleen voor beheerders. Boxscore-data blijft gescheiden van iScore.</p></div></div>
