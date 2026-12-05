@@ -159,3 +159,9 @@
 @media (max-width:620px) {
   .bs-trend-tooltip { position:static; transform:none!important; max-width:none; width:100%; box-sizing:border-box; margin-top:4px; }
 }
+
+/* Two-line annual contact profile: frequency and batting return. */
+.bs-contact-cell { display:grid; gap:4px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.bs-contact-cell > span,.bs-contact-cell > strong { font-weight:650; }
+.bs-contact-cell > small { font-size:11px; font-weight:650; color:var(--og-orange-dark,#b44b12); line-height:1.35; }
+.bs-contact-cell > small > span { font-size:10px; font-weight:500; color:var(--muted); }
