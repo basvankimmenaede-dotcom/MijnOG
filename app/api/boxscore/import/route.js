@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { validCompetition, validId, fetchSource, finalGames, summarizeGame, readablePlays, BoxscoreError } from '../../../../lib/boxscore-import.mjs'
 
 import { compactGame } from '../../../../lib/boxscore-competition.mjs'
+import { playerStealTiming } from '../../../../lib/boxscore-steal-timing.mjs'
 
 export const runtime = 'nodejs'
 export const maxDuration = 40
@@ -62,17 +63,22 @@ export async function GET(request) {
     if(q.has('player')) {
       const id=Number(q.get('player'))
       if(!validId(id)||q.has('game')) throw new BoxscoreError('Ongeldige speelsterselectie.',400)
-      const plays=[]
+      const plays=[],stealAttempts=[]
       let games=0
       for(let start=0;;start+=10) {
         const page=checked(await db.from('boxscore_games')
-          .select('game_id,phase,raw')
+          .select('game_id,phase,players,raw')
           .eq('competition',competition)
           .contains('player_ids',[id])
           .order('game_id').range(start,start+9))
         games+=page.length
         for(const row of page) {
-          for(const p of readablePlays(row.raw)) {
+          const gamePlays=readablePlays(row.raw)
+          const official=(row.players||[]).find(p=>Number(p.id)===id)?.stats
+          // Steals involve a runner, not necessarily the batter or pitcher.
+          // Inspect the entire stored game before filtering the pitch map.
+          for(const a of playerStealTiming(row.raw,gamePlays,id,official))stealAttempts.push({...a,game_id:row.game_id,phase:row.phase})
+          for(const p of gamePlays) {
             if(Number(p.batterid)!==id&&Number(p.pitcherid)!==id) continue
             if(!(Number(p.pitch_pitches)>0||Number(p.hittype)>0||Number(p.hitdistance)>0||Number(p.pa)>0||Number(p.ab)>0)) continue
             plays.push({...p,game_id:row.game_id,phase:row.phase})
@@ -80,7 +86,7 @@ export async function GET(request) {
         }
         if(page.length<10) break
       }
-      return reply({competition,playerId:id,games,plays})
+      return reply({competition,playerId:id,games,plays,stealAttempts})
     }
     if(q.has('game')) {
       const id=Number(q.get('game'))
