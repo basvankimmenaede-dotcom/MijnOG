@@ -1,6 +1,7 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { pitchDensity, heatPixels, HEAT_STOPS } from '../../lib/boxscore-pitch-density.mjs'
 import { eventKey } from '../../lib/boxscore-plate-appearance.mjs'
 import './location-charts.css'
 import { pitchOutcome, pitchOutcomeColors } from '../../lib/boxscore-match-report.mjs'
@@ -102,6 +103,29 @@ function Stadium({uid}) {
   </g>
 }
 
+// Expand the source plot on all sides so smoothing does not cut off edge points.
+const densityBounds={left:46,top:50,width:428,height:338}
+const densityGradient='linear-gradient(90deg, '+HEAT_STOPS.map(([v,r,g,b])=>'rgb('+r+','+g+','+b+') '+v*100+'%').join(', ')+')'
+function PitchDensityLayer({points}) {
+  const [rendered,setRendered]=useState(null)
+  useEffect(()=>{
+    try{
+      const data=pitchDensity(points,densityBounds)
+      if(!data.count){setRendered({points,empty:true});return}
+      const canvas=document.createElement('canvas')
+      canvas.width=data.cols;canvas.height=data.rows
+      const ctx=canvas.getContext('2d')
+      if(!ctx)throw Error('Canvas unavailable')
+      const pixels=ctx.createImageData(data.cols,data.rows)
+      pixels.data.set(heatPixels(data))
+      ctx.putImageData(pixels,0,0)
+      setRendered({points,href:canvas.toDataURL('image/png')})
+    }catch{setRendered({points,error:true})}
+  },[points])
+  if(rendered?.points!==points)return null
+  if(rendered.empty||rendered.error)return <text x="260" y="215" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700" stroke="#151b21" strokeWidth="3" paintOrder="stroke">{rendered.empty?'Geen bronpunten in deze selectie':'Heatmap niet beschikbaar'}</text>
+  return <image x={densityBounds.left} y={densityBounds.top} width={densityBounds.width} height={densityBounds.height} href={rendered.href} preserveAspectRatio="none" pointerEvents="none" aria-hidden="true"/>
+}
 export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onPitchFilter,compact=false,atBat=null,onClearAtBat}) {
   const uid=useId().replace(/:/g,'')+'-pitch-'
   const [mode,setMode]=useState(compact?'points':'registrations')
@@ -113,9 +137,6 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
   // Leave more space around a schematic zone. The original codes stay proportional.
   const plot={left:90,top:94,width:340,height:250}
   const point=p=>[260+Number(p.pitchoutside)/sourceX*plot.width/2,plot.top+plot.height-Number(p.pitchheight)/sourceY*plot.height]
-  const bins=Array.from({length:84},()=>0)
-  for(const p of valid){const [x,y]=point(p);const c=Math.min(11,Math.max(0,Math.floor((x-plot.left)/plot.width*12))),r=Math.min(6,Math.max(0,Math.floor((y-plot.top)/plot.height*7)));bins[r*12+c]++}
-  const peak=Math.max(1,...bins)
   const chosen=valid.find(p=>eventKey(p)===selected)
   const displayMode=atBat?'points':mode==='registrations'&&pitchFilter!=='all'?'points':mode
   const labels=[]
@@ -130,12 +151,13 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
     if(value!=='all'&&mode==='registrations')setMode('points')
     onPitchFilter?.(value)
   }
-  return <Frame compact={compact} eyebrow="MIJN OG / SCOUTING" heading="Pitchanalyse" title={title} subtitle={compact?'Broncodes · geen echte locaties':sourceMode?'Bronregistratie · geen echte locaties':'Strikezone · catcherperspectief'} actions={atBat?<button type="button" className="bs-atbat-clear" onClick={()=>{setSelected(null);onClearAtBat?.()}}>← Alle slagbeurten</button>:<div className="bs-location-toggle" aria-label="Pitchweergave">{[['registrations','Uitkomsten'],['points','Bronpunten'],['heat','Bronheatmap']].map(([key,label])=><button type="button" key={key} aria-pressed={displayMode===key} onClick={()=>{setMode(key);setSelected(null);if(key==='registrations')onPitchFilter?.('all')}}>{label}</button>)}</div>}>
+  return <Frame compact={compact} eyebrow="MIJN OG / SCOUTING" heading="Pitchanalyse" title={title} subtitle={compact?'Broncodes · geen echte locaties':sourceMode?'Bronregistratie · geen echte locaties':'Strikezone · catcherperspectief'} actions={atBat?<button type="button" className="bs-atbat-clear" onClick={()=>{setSelected(null);onClearAtBat?.()}}>← Alle slagbeurten</button>:<div className="bs-location-toggle" aria-label="Pitchweergave">{[['registrations','Uitkomsten'],['points','Bronpunten'],['heat','Heatmap']].map(([key,label])=><button type="button" key={key} aria-pressed={displayMode===key} onClick={()=>{setMode(key);setSelected(null);if(key==='registrations')onPitchFilter?.('all')}}>{label}</button>)}</div>}>
     {atBat&&<div className="bs-atbat-header" aria-live="polite"><strong>{hitKind(atBat.hit)} · inning {atBat.hit.inning??'—'}</strong><span>{eventDate(atBat.hit)} · {atBat.hit.pitcher_name||'Onbekende pitcher'}{atBat.status==='ready'?' · '+atBat.total+' pitches':atBat.status==='loading'?' · Laden…':' · Niet geladen'}</span></div>}
     <div className="bs-location-visual"><svg viewBox="0 0 520 450" role="img" aria-label={sourceMode?'Originele pitchcodes, geen werkelijke pitchlocaties':'Schematische strikezone boven home plate, vanuit de catcher'}>
       <Stadium uid={uid}/>
+      {displayMode==='heat'&&<PitchDensityLayer points={valid.map(point)}/>}
       <g aria-label="Schematische strikezone; niet gekalibreerd op de broncodes">
-        <rect x="207" y="130" width="106" height="166" fill="#121c21" fillOpacity=".42" stroke="#f8fafc" strokeOpacity=".92" strokeWidth="1.6" strokeDasharray={sourceMode?'5 3':undefined}/>
+        <rect x="207" y="130" width="106" height="166" fill="#121c21" fillOpacity={displayMode==='heat'?.08:.42} stroke="#f8fafc" strokeOpacity=".92" strokeWidth="1.6" strokeDasharray={sourceMode?'5 3':undefined}/>
         {[1,2].map(i=><g key={i} stroke="#f8fafc" strokeOpacity=".75" strokeWidth="1" strokeDasharray="4 3"><path d={'M '+(207+106*i/3)+' 130 V296'}/><path d={'M207 '+(130+166*i/3)+' H313'}/></g>)}
         <text x="260" y="119" textAnchor="middle" fill="#f3f5f2" fontSize="10" fontWeight="700" stroke="#182024" strokeWidth="2.5" paintOrder="stroke">SCHEMATISCHE STRIKEZONE</text>
       </g>
@@ -146,12 +168,17 @@ export function PitchMap({plays,domain,title,role='batter',pitchFilter='all',onP
         <text x="260" y="245" textAnchor="middle" fill="#fff" fontSize="31" fontWeight="800">{percent(strikes,plays.length)}</text>
         <text x="260" y="348" textAnchor="middle" fill="#fff" fontSize="12" stroke="#20201b" strokeWidth="3" paintOrder="stroke">Werkelijke locaties niet beschikbaar</text>
       </g>}
-      {displayMode==='heat'&&bins.map((v,i)=>v>0?<g key={i}><rect x={plot.left+i%12*plot.width/12} y={plot.top+Math.floor(i/12)*plot.height/7} width={plot.width/12} height={plot.height/7} rx="2" fill={pitchFilter==='all'?'#ff922d':pitchColors[pitchFilter]} fillOpacity={.15+.72*v/peak} stroke="#fff" strokeOpacity=".15"><title>{v} geregistreerde bronpunten</title></rect><text x={plot.left+(i%12+.5)*plot.width/12} y={plot.top+(Math.floor(i/12)+.58)*plot.height/7} fill="#fff" fontSize="11" textAnchor="middle" fontWeight="700">{v}</text></g>:null)}
       {displayMode==='points'&&valid.map((p,i)=>{const [cx,cy]=point(p),kind=pitchKind(p),key=eventKey(p);return <circle key={key+'-'+i} cx={cx} cy={cy} r={chosen===p?6:atBat?5:3.6} fill={pitchColors[kind]} fillOpacity={atBat?1:.8} stroke="#fff" strokeWidth={atBat?1.1:.7} onClick={()=>setSelected(key)} className="bs-location-point"><title>{(p.pitchLabel?'Pitch '+p.pitchLabel+' · ':'')+kind+' · count '+countLabel(p)+' · bron x '+p.pitchoutside+' · y '+p.pitchheight+' · '+(p.narrative||'')}</title></circle>})}
       {atBat&&labels.map(l=><g key={l.key} pointerEvents="none"><path d={'M'+l.cx+' '+l.cy+' L'+l.x+' '+(l.y+3)} stroke="#e8ece8" strokeOpacity=".65" strokeWidth=".7"/><text x={l.x} y={l.y} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800" stroke="#10171c" strokeWidth="3.5" paintOrder="stroke">{l.label}</text></g>)}
       {atBat&&atBat.status!=='ready'&&<text x="260" y="215" textAnchor="middle" fill="#fff" stroke="#121b21" strokeWidth="4" paintOrder="stroke" fontSize="15" fontWeight="700">{atBat.status==='loading'?'Slagbeurt laden…':'Geen slagbeurt geladen'}</text>}
       {sourceMode&&<g><rect x="88" y="12" width="344" height="24" rx="12" fill="#151b21" fillOpacity=".86"/><text x="260" y="28" fill="#ffbc85" fontSize="11" textAnchor="middle" fontWeight="700">BRONCODES · GEEN WERKELIJKE PITCHLOCATIES</text></g>}
     </svg></div>
+    {displayMode==='heat'&&<div className="bs-heat-scale">
+      <div className="bs-heat-scale-head"><strong>Relatieve dichtheid</strong><span>{valid.length} bronpunten · {pitchFilter==='all'?'Alle uitkomsten':pitchFilter}</span></div>
+      <div className="bs-heat-ramp" style={{background:densityGradient}} aria-hidden="true"/>
+      <div className="bs-heat-scale-labels"><span>Laag</span><span>Hoog</span></div>
+      <small>Vloeiende dichtheid per selectie, niet vergelijkbaar als absoluut aantal. Bronposities zijn geen werkelijke werplocaties.</small>
+    </div>}
     <Legend colors={pitchColors} value={pitchFilter} onChange={changePitchFilter}/>
     {atBat?.status==='ready'&&<div className="bs-pitch-sequence" aria-label="Pitchvolgorde">{plays.map(p=><button type="button" key={eventKey(p)} aria-pressed={selected===eventKey(p)} onClick={()=>setSelected(eventKey(p))} title={'Count '+countLabel(p)}><b style={{background:pitchColors[pitchKind(p)]}}>{p.pitchLabel}</b><span>{pitchKind(p)}{!validPitch(p)?' · geen bronpunt':''}<small>{countLabel(p)}</small></span></button>)}</div>}
     {atBat?.status==='error'&&<div className="bs-location-note" role="alert">{atBat.error}</div>}
