@@ -105,9 +105,9 @@ export default function BoxscorePage() {
       <a className="brand-lockup" href="/"><img className="brand-logo" src="/og-logo.png" alt="Onze Gezellen"/><span className="brand-name">Mijn OG</span></a>
       <a className="bs-back" href="/">← Terug naar Mijn OG</a>
     </header>
-    <div className={'bs-content'+(view==='report'?' bs-prep-content':'')}>
+    <div className="bs-content">
       <div className="bs-heading">
-        <div>{view!=='report'&&<p className="eyebrow orange">Coaching · Boxscore</p>}<h1>Scouting</h1><p>{view!=='report'&&'Wedstrijddata, speelsterontwikkeling en locatieanalyse · '}{savedGames} opgeslagen wedstrijden</p></div>
+        <div><p className="eyebrow orange">Coaching · Boxscore</p><h1>Scouting</h1><p>Wedstrijddata, speelsterontwikkeling en locatieanalyse · {savedGames} opgeslagen wedstrijden</p></div>
         <button className="secondary bs-button" disabled={busy} onClick={()=>task(()=>refresh())}>{busy?'Bezig…':'Gegevens vernieuwen'}</button>
       </div>
       <nav className="bs-nav" aria-label="Boxscore navigatie">
