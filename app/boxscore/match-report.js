@@ -2,6 +2,7 @@
 
 import {useState} from 'react'
 import {battingTotals} from '../../lib/boxscore-import.mjs'
+import {summarizeStealFrequency} from '../../lib/boxscore-steal-frequency.mjs'
 import {situationSplits,countSplits,recentForm,latestGameDate,pitchOutcome,pitchOutcomeColors,firstPitchStats} from '../../lib/boxscore-match-report.mjs'
 
 const fmt=v=>v==null?'—':v.toFixed(3).replace(/^0/,'')
@@ -58,9 +59,10 @@ function StealPattern({attempts,official,loaded}){
     {attempts.length>0&&<details><summary>Alle herleide stealpogingen ({attempts.length})</summary><Table headers={['Datum','Tegenstander','Pitcher','Inning','Pitch','Count','Uitkomst','SB/CS','Honk (registratie)']} rows={[...attempts].sort((a,b)=>String(b.game_date).localeCompare(String(a.game_date))||Number(a.event_id)-Number(b.event_id)).map(a=>[dateLabel(String(a.game_date||'').slice(0,10)),a.pitcher_team||'—',a.pitcher_name||'—',a.inning??'—',a.pitchNumber??'—',a.count??'—',a.pitchOutcome??'—',a.result,(bases[a.base]||a.base)+' · '+a.action])}/></details>}
   </div>
 }
-export default function MatchReport({rows,events,firstPitchEvents=events,stealAttempts=[],stealLoaded=false,loaded,complete,matchupLabel}){
+export default function MatchReport({rows,events,firstPitchEvents=events,stealAttempts=[],stealFrequencyGames=[],stealLoaded=false,loaded,complete,matchupLabel}){
   const [endOverride,setEndOverride]=useState('')
   const total=battingTotals(rows),latest=latestGameDate(rows),end=endOverride||latest
+  const frequency=summarizeStealFrequency(stealFrequencyGames,rows.length)
   const form=recentForm(rows,end)
   const pitches=events.filter(p=>Number(p.pitch_pitches)>0)
   const splits=situationSplits(events)
@@ -68,7 +70,8 @@ export default function MatchReport({rows,events,firstPitchEvents=events,stealAt
   const situationRows=splits.rows.map(r=>[r.label,r.pa,r.ab,r.h,fmt(r.avg),fmt(r.obp),fmt(r.slg),r.hr,r.rbi,pct(r.so,r.pa)])
   return <div className="bs-match-report">
     <h3>Loopspel · seizoen/fase</h3>
-    <div className="bs-coverage"><Metric label="Stealpogingen" value={total.sb+total.cs}/><Metric label="SB" value={total.sb}/><Metric label="CS" value={total.cs}/><Metric label="SB%" value={pct(total.sb,total.sb+total.cs)}/></div>
+    <div className="bs-coverage"><Metric label="Stealpogingen" value={total.sb+total.cs}/><Metric label="SB" value={total.sb}/><Metric label="CS" value={total.cs}/><Metric label="SB%" value={pct(total.sb,total.sb+total.cs)}/><Metric label="Stealfrequentie" value={pct(frequency.attempts,frequency.opportunities)} detail={frequency.attempts+' / '+frequency.opportunities+' vrije stealmogelijkheden'}/></div>
+    <div className="bs-report-block"><h3>Stealfrequentie per pitch</h3><Table headers={['Pitch','Mogelijkheden','Pogingen','Frequentie']} rows={frequency.buckets.map(g=>['Pitch '+g.label,g.opportunities,g.attempts,pct(g.attempts,g.opportunities)])}/><small className="bs-report-source-note">{frequency.validGames} / {frequency.expectedGames} wedstrijden herleid. Alleen pitches met vrij volgend honk (incl. thuis); {frequency.excludedAttempts} pogingen buiten deze definitie, {frequency.unknownPitch} mogelijkheden zonder betrouwbaar pitchnummer. Frequentie is niet hetzelfde als aandeel van alle pogingen.</small></div>
     <StealPattern attempts={stealAttempts} official={total} loaded={stealLoaded}/>
     <div className="bs-report-block">
       <div className="bs-section-header"><div><h3>Vorm · afgelopen 21 dagen</h3></div></div>

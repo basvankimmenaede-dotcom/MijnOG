@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { validCompetition, validId, fetchSource, finalGames, summarizeGame, readablePlays, BoxscoreError } from '../../../../lib/boxscore-import.mjs'
 
 import { compactGame } from '../../../../lib/boxscore-competition.mjs'
-import { playerStealTiming } from '../../../../lib/boxscore-steal-timing.mjs'
+import { playerStealTiming, pitchOrdinals } from '../../../../lib/boxscore-steal-timing.mjs'
+import { playerStealFrequency } from '../../../../lib/boxscore-steal-frequency.mjs'
 
 export const runtime = 'nodejs'
 export const maxDuration = 40
@@ -63,7 +64,7 @@ export async function GET(request) {
     if(q.has('player')) {
       const id=Number(q.get('player'))
       if(!validId(id)||q.has('game')) throw new BoxscoreError('Ongeldige speelsterselectie.',400)
-      const plays=[],stealAttempts=[]
+      const plays=[],stealAttempts=[],stealFrequencyGames=[]
       let games=0
       for(let start=0;;start+=10) {
         const page=checked(await db.from('boxscore_games')
@@ -77,7 +78,9 @@ export async function GET(request) {
           const official=(row.players||[]).find(p=>Number(p.id)===id)?.stats
           // Steals involve a runner, not necessarily the batter or pitcher.
           // Inspect the entire stored game before filtering the pitch map.
-          for(const a of playerStealTiming(row.raw,gamePlays,id,official))stealAttempts.push({...a,game_id:row.game_id,phase:row.phase})
+          const attempts=playerStealTiming(row.raw,gamePlays,id,official)
+          for(const a of attempts)stealAttempts.push({...a,game_id:row.game_id,phase:row.phase})
+          stealFrequencyGames.push({...playerStealFrequency(row.raw,gamePlays,id,official,attempts,pitchOrdinals(gamePlays)),game_id:row.game_id,phase:row.phase})
           for(const p of gamePlays) {
             if(Number(p.batterid)!==id&&Number(p.pitcherid)!==id) continue
             if(!(Number(p.pitch_pitches)>0||Number(p.hittype)>0||Number(p.hitdistance)>0||Number(p.pa)>0||Number(p.ab)>0)) continue
@@ -86,7 +89,7 @@ export async function GET(request) {
         }
         if(page.length<10) break
       }
-      return reply({competition,playerId:id,games,plays,stealAttempts})
+      return reply({competition,playerId:id,games,plays,stealAttempts,stealFrequencyGames})
     }
     if(q.has('game')) {
       const id=Number(q.get('game'))
