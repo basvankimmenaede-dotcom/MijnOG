@@ -61,6 +61,15 @@ function direction(rows,latest){
   const usable=rows.filter(p=>valid(p.hitpull)&&Math.abs(n(p.hitpull))<=90&&n(p.hitdistance)>0)
   return [weightedShare(usable,p=>n(p.hitpull)<-15,latest),weightedShare(usable,p=>Math.abs(n(p.hitpull))<=15,latest),weightedShare(usable,p=>n(p.hitpull)>15,latest)].join(' / ')
 }
+function pitchCellColor(type,rate,count){
+  if(count===0||rate===null||!Number.isFinite(rate))return '#f0eeeb'
+  const favorable=type==='miss'?rate>=.30:rate<=.18
+  const unfavorable=type==='miss'?rate<=.15:rate>=.32
+  const light=count<10
+  if(favorable)return light?'#e7f5e9':'#cae9cf'
+  if(unfavorable)return light?'#fce9e7':'#f5c2bc'
+  return light?'#fff3df':'#ffe6c1'
+}
 function pitchMaps(plays){
   const usable=plays.filter(p=>pitch(p)&&valid(p.pitchoutside)&&valid(p.pitchheight)&&n(p.pitchheight)>0)
   // Fixed source-code scale for the schematic only; not a calibrated strike zone.
@@ -86,13 +95,13 @@ function pitchMaps(plays){
         count=bip.length;actual=bip.filter(p=>n(p.hittype)===2).length
       }
       const rate=count?actual/count:null
-      const shade=count<10?'#f0eeeb':'#faf9f7'
+      const shade=pitchCellColor(type,rate,count)
       const x=10+(i%3)*30,y=7+Math.floor(i/3)*36
       return '<rect x="'+x+'" y="'+y+'" width="30" height="36" rx="1" fill="'+shade+'" stroke="#fff" stroke-width="1"/><text x="'+(x+15)+'" y="'+(y+17)+'" class="mapvalue">'+(rate==null?'—':type==='avg'?avg(rate):pct(actual,count))+'</text><text x="'+(x+15)+'" y="'+(y+28)+'" class="mapratio">'+actual+'/'+count+'</text>'
     }).join('')
     return '<div class="heatmap"><b>'+label+'</b><small class="ratio-label">'+ratioLabel+'</small><svg viewBox="0 0 110 137" role="img" aria-label="'+label+'">'+cellsHtml+'<rect x="10" y="7" width="90" height="108" rx="1" fill="none" stroke="#998f84" stroke-width=".6"/><path d="M37 121 H73 V126 L55 135 L37 126 Z" fill="#fff" stroke="#998f84" stroke-width=".8"/></svg></div>'
   }
-  return '<div class="heatmaps">'+map('AVG','avg','Hits / AB')+map('SWING &amp; MISS','miss','Missers / swings')+map('LINE DRIVE','ld','Line drives / BIP')+'</div><p class="muted small">Vaste schaal van broncodes, geen gevalideerde werplocaties. Niet gebruiken voor het wedstrijdplan. Per vak: ongewogen cijfer en werkelijke aantallen. BIP = ballen in het spel met bekend contacttype. Grijs: minder dan 10 waarnemingen.</p>'
+  return '<div class="heatmaps">'+map('AVG','avg','Hits / AB')+map('SWING &amp; MISS','miss','Missers / swings')+map('LINE DRIVE','ld','Line drives / BIP')+'</div><p class="muted small">Vaste schaal van broncodes, geen gevalideerde werplocaties. Niet gebruiken voor het wedstrijdplan. Per vak: ongewogen cijfer en werkelijke aantallen. BIP = ballen in het spel met bekend contacttype. Groen: gunstige uitkomst · oranje: gemiddeld · rood: ongunstig. Lichte tint: minder dan 10 waarnemingen; grijs: geen gegevens.</p>'
 }
 function spray(rows,latest){
   const points=rows.map(p=>({p,q:calibrateSprayPoint(p)})).filter(({q})=>inSprayViewport(q))
