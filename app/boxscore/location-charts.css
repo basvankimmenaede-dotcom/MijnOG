@@ -1,0 +1,80 @@
+/* Scouting visuals: isolated dark stadium panels, using OG orange. */
+.bs-location-card { min-width:0; color:#f8f6f1; background:linear-gradient(155deg,#182028 0%,#101519 38%,#101411 100%); border:1px solid #333c3b; border-radius:18px; overflow:hidden; box-shadow:0 12px 28px rgba(13,20,19,.17); align-self:start; }
+.bs-location-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; padding:17px 17px 11px; }
+.bs-location-heading { min-width:0; border-left:4px solid var(--og-orange,#f36f21); padding-left:11px; }
+.bs-location-heading > span { display:block; font-size:9px; font-weight:800; letter-spacing:.09em; color:#ff9b50; }
+.bs-location-card .bs-location-heading h4 { margin:2px 0 4px; font:800 clamp(25px,3vw,34px)/.96 "Barlow Condensed",Inter,sans-serif; text-transform:uppercase; letter-spacing:.01em; color:#fff; }
+.bs-location-card .bs-location-heading p { color:#bfc7c8; font-size:11px; line-height:1.4; margin:0; }
+.bs-location-toggle { display:flex; flex-wrap:wrap; gap:3px; border:1px solid #ffffff35; padding:3px; border-radius:999px; background:#0f1519; }
+.bs-location-toggle button { padding:7px 10px; border:0; border-radius:999px; background:transparent; color:#d5d9d8; font-size:10px; font-weight:700; white-space:nowrap; }
+.bs-location-toggle button[aria-pressed=true] { background:#f36f21; color:#171717; }
+.bs-location-chip { border:1px solid #e3b94d66; background:#a8872622; color:#ffe2a5; font-size:10px; padding:6px 9px; border-radius:999px; font-weight:750; white-space:nowrap; }
+.bs-location-visual { position:relative; overflow:hidden; background:#13211e; }
+.bs-location-visual svg { display:block; width:100%; height:auto; max-width:100%; }
+.bs-location-point { cursor:pointer; transition:opacity .15s,stroke-width .15s; }
+.bs-location-point:hover { stroke:#fff; stroke-width:2.5; opacity:1; }
+.bs-location-legend { display:flex; justify-content:center; flex-wrap:wrap; align-items:center; gap:8px 13px; padding:11px 8px; background:#101513; border-top:1px solid #ffffff15; }
+.bs-location-legend > span { display:inline-flex; align-items:center; gap:5px; font-size:10px; color:#e7e9e6; white-space:nowrap; }
+.bs-location-legend i { width:10px;height:10px;border-radius:50%;border:1px solid #ffffff65; flex:0 0 auto; }
+.bs-location-kpis { margin:0 12px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; border-top:1px solid #f36f2170; }
+.bs-location-kpis > div { min-width:0; display:grid; align-content:start; gap:5px; padding:12px 8px; border-right:1px solid #ffffff18; }
+.bs-location-kpis > div:last-child { border-right:0; }
+.bs-location-kpis span { color:#c0c6c3; font-size:10px; line-height:1.2; }
+.bs-location-card .bs-location-kpis strong { color:#fff; font:750 clamp(21px,3.2vw,34px)/1 "Barlow Condensed",Inter,sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.bs-location-card .bs-location-kpis > div:nth-child(3) strong { color:#ff9b50; }
+.bs-location-note { font-size:10px; line-height:1.55; color:#b7c0bd; padding:0 15px 15px; }
+.bs-location-detail { margin:0 12px 12px; padding:10px; border:1px solid #f36f2166; background:#f36f2110; border-radius:9px; display:grid; gap:4px; font-size:11px; color:#e5e8e4; overflow-wrap:anywhere; }
+.bs-location-card .bs-location-detail strong { color:#ffb16b; }
+.bs-maps.bs-side-by-side { align-items:start; }
+.bs-map-section .bs-map-grid { align-items:start; }
+@media (max-width:460px) {
+  .bs-location-head { padding:13px 12px 10px; }
+  .bs-location-kpis { margin:0 8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bs-location-kpis > div { padding:9px 10px; }
+  .bs-location-kpis > div:nth-child(2) { border-right:0; }
+  .bs-location-kpis > div:nth-child(n+3) { border-top:1px solid #ffffff18; }
+}
+@media (prefers-reduced-motion: reduce) { .bs-location-point { transition:none; } }
+
+/* Interactive legends */
+.bs-filter-legend { gap:4px; padding:7px 8px; }
+.bs-filter-legend button { display:inline-flex; align-items:center; gap:5px; padding:6px 8px; min-height:32px; border:1px solid #ffffff25; border-radius:999px; background:transparent; color:#e7e9e6; font-size:11px; font-weight:650; white-space:nowrap; cursor:pointer; }
+.bs-filter-legend button[aria-pressed=true] { border-color:#ff9b50; background:#ff9b5022; color:#fff; }
+.bs-filter-legend button:hover { border-color:#ffffff80; }
+.bs-filter-legend button:focus-visible { outline:2px solid #ff9b50; outline-offset:2px; }
+
+/* Synchronized plate appearance */
+.bs-atbat-clear { border:1px solid #ff9b50; color:#ffb16b; background:#ff9b5012; border-radius:999px; padding:7px 10px; font-size:11px; font-weight:750; cursor:pointer; }
+.bs-atbat-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; padding:7px 11px; color:#e4e9e5; background:#ff9b5015; border-top:1px solid #ff9b5040; font-size:11px; }
+.bs-location-card .bs-atbat-header strong { color:#ffb16b; }
+.bs-pitch-sequence { display:flex; flex-wrap:wrap; gap:5px; padding:7px 10px; border-top:1px solid #ffffff20; }
+.bs-pitch-sequence button { min-width:0; display:flex; align-items:center; gap:6px; border:1px solid #ffffff20; background:#ffffff08; border-radius:8px; padding:5px 7px; color:#f3f4f2; text-align:left; font-size:10px; cursor:pointer; }
+.bs-pitch-sequence button[aria-pressed=true] { border-color:#ff9b50; }
+.bs-location-card .bs-pitch-sequence b { display:grid; place-items:center; min-width:20px; min-height:20px; padding:2px; border-radius:50%; font-size:11px; color:#14191b; }
+.bs-pitch-sequence small { display:block; font-size:9px; color:#bfc7c8; }
+
+/* Keep the metric row and any selected event detail clear of the card edge. */
+.bs-location-card { padding-bottom:7px; }
+
+/* Match the outer card heights when the two analysis charts sit side by side.
+   The SVGs keep their own aspect ratios; selecting a play can grow the shared row. */
+@media (min-width:761px) {
+  .bs-maps.bs-side-by-side { align-items:stretch; }
+  .bs-maps.bs-side-by-side > .bs-map-section { align-content:stretch; grid-template-rows:auto auto 1fr; }
+  .bs-maps.bs-side-by-side > .bs-map-section > .bs-map-grid { align-items:stretch; }
+  .bs-maps.bs-side-by-side > .bs-map-section > .bs-map-grid > .bs-location-card { align-self:stretch; }
+  .bs-prep .bs-maps.bs-side-by-side > .bs-map-section { grid-template-rows:1fr; }
+  @supports (grid-template-rows:subgrid) {
+    .bs-maps.bs-side-by-side:not(.bs-prep .bs-maps) { grid-template-rows:auto auto 1fr; }
+    .bs-maps.bs-side-by-side:not(.bs-prep .bs-maps) > .bs-map-section { grid-row:1 / span 3; grid-template-rows:subgrid; }
+  }
+}
+
+/* Continuous pitch density. The outcome legend below remains a separate filter. */
+.bs-heat-scale { padding:9px 13px 10px; display:grid; gap:5px; background:#101513; border-top:1px solid #ffffff20; }
+.bs-heat-scale-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:3px 8px; font-size:11px; }
+.bs-location-card .bs-heat-scale-head strong { color:#f4f4ef; font-weight:750; }
+.bs-heat-scale-head span,.bs-heat-scale-labels,.bs-heat-scale small { color:#bec8c2; font-size:10px; line-height:1.45; }
+.bs-heat-ramp { height:8px; border:1px solid #ffffff30; border-radius:999px; }
+.bs-heat-scale-labels { display:flex; justify-content:space-between; }
+.bs-heat-scale small { display:block; }

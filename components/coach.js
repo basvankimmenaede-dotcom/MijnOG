@@ -106,6 +106,7 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
       <button onClick={()=>setRequestOpen(true)}><span><Icon name="people"/></span><strong>Invaller aanvragen</strong><small>Verzoek aan coach van ander team</small></button>
       <button onClick={()=>setStaffPlannerOpen(true)}><span><Icon name="person"/></span><strong>Vrijwilligers plannen</strong><small>Trainer, scoorder of begeleiding</small></button>
       <button onClick={()=>setCoachStatsOpen(true)}><span><Icon name="stats"/></span><strong>Team stats</strong><small>Team & persoonlijke cijfers</small></button>
+      {profile?.role === 'admin' && <button type="button" onClick={()=>window.location.assign('/boxscore')}><span><Icon name="clipboard"/></span><strong>Scouting</strong><small>Tegenstanders, wedstrijdvoorbereiding & scoutingkaarten</small></button>}
       {(profile?.role === 'admin' || swingAccess === 'coach' || swingAccess === 'admin') && <button className="swing-launch" onClick={()=>setSwingAnalyzerOpen(true)}><span><Icon name="swing"/></span><strong>Swing Analyzer</strong><small>Video, coachanalyse & drills</small></button>}
     </div>
 
