@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { sortOgTeams } from '../lib/events'
 import { capitalize } from '../lib/format'
 import { compressImage } from '../lib/images'
-import { cleanPosition, cleanPositions, personName, staffRoleLabel, teamDisplayName, translateRole, compareTeamMembers } from '../lib/people'
+import { cleanPosition, cleanPositions, personName, staffRoleLabel, teamDisplayName, translateRole, compareTeamMembers, canOpenTeamPlayerProfile } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { ImageCropModal } from './images'
 import { PlayerProfileModal } from './player-profile'
@@ -32,6 +32,7 @@ export function Team({ session, profile, teams, clubSeasons=[], competitions = [
     })
   }, [])
 
+  const mayOpenProfile = team => canOpenTeamPlayerProfile(profile,teams.find(t=>Number(t.id)===Number(team?.id)))
   const ownTeamIds = new Set(teams.map(team => Number(team.id)))
   const sortedOwnTeams = sortOgTeams(teams)
   const otherTeams = directoryTeams.filter(team => !ownTeamIds.has(Number(team.id)))
@@ -125,8 +126,8 @@ export function Team({ session, profile, teams, clubSeasons=[], competitions = [
       <Icon name="chevron" />
     </button>)}</div> : <p className="muted coach-empty-line">Geen andere actieve OG-teams gevonden.</p>}
     {cropRequest && <ImageCropModal file={cropRequest.file} shape={cropRequest.kind==='avatar'?'circle':'wide'} onClose={() => setCropRequest(null)} onSave={async blob => { const request=cropRequest; setCropRequest(null); if(request.kind==='avatar') await uploadMemberAvatar(request.person,blob); else await uploadTeamPhoto(request.team,blob) }} />}
-    {selectedTeam && <TeamModal team={selectedTeam} currentProfile={profile} currentMembership={teams.find(t => Number(t.id)===Number(selectedTeam.id))} members={membersForTeam(selectedTeam.id)} busy={busy} onTeamPhoto={(team,file) => setCropRequest({ kind:'team', team, file })} onAvatar={(person,file) => setCropRequest({ kind:'avatar', person, file })} onPerson={person => setPlayerProfile({ person, team:selectedTeam })} onClose={() => setSelectedTeam(null)} />}
-    {playerProfile && <PlayerProfileModal clubSeasons={clubSeasons} person={playerProfile.person} competitions={competitions} teams={directoryTeams} team={playerProfile.team} viewerProfile={profile} viewerMembership={teams.find(t=>Number(t.id)===Number(playerProfile.team.id))} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onSaved} onClose={()=>setPlayerProfile(null)} />}
+    {selectedTeam && <TeamModal team={selectedTeam} currentProfile={profile} currentMembership={teams.find(t => Number(t.id)===Number(selectedTeam.id))} members={membersForTeam(selectedTeam.id)} busy={busy} onTeamPhoto={(team,file) => setCropRequest({ kind:'team', team, file })} onAvatar={(person,file) => setCropRequest({ kind:'avatar', person, file })} onPerson={mayOpenProfile(selectedTeam)?person => setPlayerProfile({ person, team:selectedTeam }):undefined} onClose={() => setSelectedTeam(null)} />}
+    {playerProfile && mayOpenProfile(playerProfile.team) && <PlayerProfileModal clubSeasons={clubSeasons} person={playerProfile.person} competitions={competitions} teams={directoryTeams} team={playerProfile.team} viewerProfile={profile} viewerMembership={teams.find(t=>Number(t.id)===Number(playerProfile.team.id))} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onSaved} onClose={()=>setPlayerProfile(null)} />}
   </section>
 }
 
@@ -156,7 +157,7 @@ export function TeamModal({ team, currentProfile, currentMembership, members, bu
         <div className="team-modal-title"><p className="eyebrow orange">{capitalize(team.sport)}</p><h2>{team.name}</h2></div>
         <TeamPeopleSection title="Coaches" rows={coaches} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} />
         <TeamPeopleSection title="Staff" rows={staff} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} />
-        <TeamPeopleSection title="Speelsters" rows={players} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} onPerson={onPerson} canOpenPerson={person => currentProfile?.role==='admin' || currentMembership?.member_role==='coach' || currentProfile?.id===person?.id} />
+        <TeamPeopleSection title="Speelsters" rows={players} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} onPerson={onPerson} canOpenPerson={()=>canOpenTeamPlayerProfile(currentProfile,currentMembership)} />
       </div>
     </section>
   </div>
