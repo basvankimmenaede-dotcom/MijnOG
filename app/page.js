@@ -301,6 +301,10 @@ export default function HomePage() {
     }
   }
 
+  async function refreshCompetitions() {
+    const result=await ensureData('competitions',session?.user?.id,true)
+    if(result?.error){setMessage('Competitie opgeslagen, maar de lijst kon niet worden vernieuwd.');return false}return true
+  }
   async function refreshAttendance() {
     const userId=session?.user?.id;if(!userId)return false
     const result=await Promise.all(['attendance','gameAttendance'].map(key=>ensureData(key,userId,true)))
@@ -388,7 +392,7 @@ export default function HomePage() {
     }
     setAttendanceBusy(false)
     if (error) setMessage(`Aanwezigheid opslaan mislukt: ${error.message}`)
-    else await refreshAppData()
+    else await refreshAttendance()
   }
 
   async function confirmAbsence() {
@@ -410,7 +414,7 @@ export default function HomePage() {
     }
     setAttendanceBusy(false)
     if (error) setMessage(`Afmelden mislukt: ${error.message}`)
-    else { setAbsenceEvent(null); setAbsenceReason(''); await refreshAppData() }
+    else { setAbsenceEvent(null); setAbsenceReason(''); await refreshAttendance() }
   }
 
   if (!authReady) return <main className="center"><div className="loader">Mijn OG laden…</div></main>
@@ -432,9 +436,9 @@ export default function HomePage() {
         {loading && <div className="subtle-loading">Gegevens bijwerken…</div>}
         <StaffInvitations session={session} events={trainingEvents} onChanged={refreshAppData} />
         {activeTab === 'Home' && <Dashboard session={session} profile={profile} teams={teams} events={allEvents} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} onRefresh={refreshAppData} transportEvents={transportEvents} transportResponses={transportResponses} calendarConnection={calendarConnection} calendarState={calendarState} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onAgenda={() => navigate('Agenda')} onTeam={() => navigate('Team')} onStats={() => navigate('Stats')} onMore={() => navigate('Meer')} />}
-        {activeTab === 'Agenda' && <Agenda events={allEvents} connection={calendarConnection} competitions={competitions} gameHighlights={gameHighlights} gameStats={playerGameStats} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} transportEvents={transportEvents} transportResponses={transportResponses} clubLocations={clubLocations} state={calendarState} profile={profile} teams={teams} attendance={attendance} visibleProfiles={visibleProfiles} memberships={allMemberships} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onGoMore={() => navigate('Meer')} />}
+        {activeTab === 'Agenda' && <Agenda events={allEvents} connection={calendarConnection} competitions={competitions} gameHighlights={gameHighlights} gameStats={playerGameStats} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} transportEvents={transportEvents} transportResponses={transportResponses} clubLocations={clubLocations} state={calendarState} profile={profile} teams={teams} attendance={attendance} visibleProfiles={visibleProfiles} memberships={allMemberships} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onGoMore={() => navigate('Meer')} />}
         {activeTab === 'Stats' && <Stats profile={profile} teams={teams} competitions={competitions} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={visibleTrainingEvents} calendarEvents={calendarEvents} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={allMemberships} onPrepareProfile={()=>Promise.all(['memberships','cards','cardMetrics','pitchingStats'].map(key=>ensureData(key)))} onSaved={refreshAppData} />}
-        {activeTab === 'Coach' && isCoachUser && <CoachDashboard session={session} competitions={competitions} profile={profile} teams={teams} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} profiles={visibleProfiles} memberships={allMemberships} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} clubLocations={clubLocations} transportEvents={transportEvents} transportResponses={transportResponses} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onMessage={setMessage} swingAccess={swingAccess} />}
+        {activeTab === 'Coach' && isCoachUser && <CoachDashboard session={session} competitions={competitions} profile={profile} teams={teams} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} profiles={visibleProfiles} memberships={allMemberships} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} clubLocations={clubLocations} transportEvents={transportEvents} transportResponses={transportResponses} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onMessage={setMessage} swingAccess={swingAccess} />}
         {activeTab === 'Team' && <Team session={session} competitions={competitions} profile={profile} teams={teams} profiles={visibleProfiles} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} onSaved={refreshAppData} onMessage={setMessage} />}
         {activeTab === 'Meer' && <More session={session} competitions={competitions} profile={profile} teams={teams} calendar={calendarConnection} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} onSaved={refreshAppData} onMessage={setMessage} />}
       </section>
