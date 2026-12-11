@@ -1,0 +1,36 @@
+/* A single geometry for standard dialogs. Larger workspaces retain their specialized bodies. */
+.settings-modal,.detail-modal,.club-admin-modal,.team-modal{border-radius:var(--radius-card);border:1px solid var(--line);box-shadow:var(--shadow-strong);max-height:calc(100dvh - 24px);min-width:0}
+.settings-modal,.detail-modal{width:min(100%,560px)}
+.settings-modal.og-dialog-wide{width:min(100%,900px)}
+.team-modal{width:min(100%,850px)}
+.club-admin-modal{width:min(100%,960px)}
+.detail-modal.og-lineup-workspace{width:min(100%,960px)}
+.detail-modal-header,.settings-modal-header,.club-admin-modal .sheet-header,.activity-editor .sheet-header{min-height:60px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border-bottom:1px solid var(--line)}
+.settings-modal-header h2,.detail-modal-header h2,.sheet-header h2{font-size:20px;line-height:1.2;margin:0;text-transform:none;overflow-wrap:anywhere}
+.settings-modal-body,.detail-modal-body,.club-admin-modal .sheet-body{padding:16px;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.settings-modal-body>.form-stack:first-child{margin-top:0}
+.sheet-icon-button{min-width:40px;min-height:40px;border-radius:8px;flex-shrink:0}
+.og-dialog-footer{padding:12px 16px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.og-dialog-footer>.primary,.og-dialog-footer>.secondary{width:auto}
+.og-focus-anchor{display:none}
+.activity-editor .activity-block{border-radius:var(--radius-card)}
+.activity-editor .activity-editor-footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.activity-editor .activity-editor-footer .primary{width:auto}
+.activity-editor .activity-choice input[type=checkbox]{appearance:auto;-webkit-appearance:auto;min-height:18px;width:18px;height:18px}
+.finalize-roster article{border-radius:var(--radius-card)}
+.finalize-status-grid button{min-height:40px;font-size:12px}
+.finalize-status-grid button.present.active{color:var(--green);border-color:var(--green);background:#e8f4ec}
+.finalize-status-grid button.absent.active,.finalize-status-grid button.injured.active{color:var(--red);border-color:var(--red);background:#fcebec}
+.finalize-status-grid button.late.active{color:var(--amber);border-color:var(--amber);background:#fff2d6}
+@media(min-width:1024px){
+  .admin-sheet.activity-editor{width:min(100%,720px);border-radius:var(--radius-card);max-height:calc(100dvh - 48px)}
+  .sheet-backdrop:has(.activity-editor){align-items:center}
+  .lineup-modal{width:min(100%,760px);max-width:760px}
+  .swing-shell{width:min(100%,960px);max-width:960px;border-radius:var(--radius-card)}
+}
+@media(max-width:767px){
+  .settings-modal,.detail-modal,.team-modal,.club-admin-modal{max-height:calc(100dvh - 20px);width:100%}
+  .settings-modal-body,.detail-modal-body,.club-admin-modal .sheet-body{padding:12px}
+  .settings-modal-header,.detail-modal-header{padding:10px 12px;min-height:56px}
+  .activity-editor .activity-editor-footer{padding-inline:12px}
+}

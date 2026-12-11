@@ -36,7 +36,7 @@ export function PlayerPreview({profile,profiles=[],memberships=[],teams=[],train
   },[id,profile?.role])
   useEffect(()=>{if(detail)document.getElementById('player-preview-detail')?.scrollIntoView({block:'nearest',behavior:'smooth'})},[detail])
   if(profile?.role!=='admin')return null
-  return <SettingsModal title="Bekijken als speelster" onClose={onClose}>
+  return <SettingsModal title="Bekijken als speelster" onClose={onClose} wide>
     <div className="player-preview-shell">
       <div className="player-preview-banner"><Icon name="info"/><span><strong>Alleen-lezen kijkmodus</strong><small>Je blijft ingelogd als beheerder. Er wordt niets namens de speelster opgeslagen.</small></span></div>
       <label>Zoek speelster<input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Naam zoeken"/></label>

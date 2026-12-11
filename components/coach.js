@@ -1,5 +1,7 @@
 'use client'
 
+import { ActivityRow } from './activity-row'
+
 import { useEffect, useState } from 'react'
 import { eventKeyCandidates, eventTeamMatches, eventTransportKey, eventTypeLabel, findTransportEvent, ownGameAttendanceForEvent } from '../lib/events'
 import { formatClock, formatShortDate, formatTimeRange } from '../lib/format'
@@ -25,6 +27,7 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
   const [staffPlannerOpen, setStaffPlannerOpen] = useState(false)
   const [finalizeSession, setFinalizeSession] = useState(null)
   const [historyView, setHistoryView] = useState('sessions')
+  const [coachView,setCoachView]=useState('planning')
   const [allTeams, setAllTeams] = useState(ownCoachTeams)
   const [detailEvent, setDetailEvent] = useState(null)
   const [requestDetail, setRequestDetail] = useState(null)
@@ -101,39 +104,31 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
 
   if (!coachTeams.length) return <section><ScreenHeader title="Coach"/><EmptyState icon="team" title="Geen coachteam gekoppeld" text="Je coachomgeving verschijnt zodra je als coach aan een team bent gekoppeld." /></section>
 
-  return <section className="coach-page">
-    <div className="coach-heading"><div><p className="eyebrow orange">COACHOMGEVING</p><h1>Coach</h1></div>{coachTeams.length>1 && <select className="coach-team-select" value={selectedTeam?.id || ''} onChange={e=>setSelectedTeamId(e.target.value)}>{coachTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}</div>
-    <p className="coach-team-label">{selectedTeam?.name}</p>
-
-    <div className="coach-quick-grid">
-      <button onClick={()=>{setEditingCoachEvent(null);setTrainingEditorOpen(true)}}><span><Icon name="calendar"/></span><strong>Activiteit toevoegen</strong><small>Training of wedstrijd</small></button>
-      <button onClick={()=>setMessageOpen(true)}><span><Icon name="bell"/></span><strong>Teambericht</strong><small>Ook als pushmelding</small></button>
-      <button onClick={()=>setRequestOpen(true)}><span><Icon name="people"/></span><strong>Invaller aanvragen</strong><small>Verzoek aan coach van ander team</small></button>
-      <button onClick={()=>setStaffPlannerOpen(true)}><span><Icon name="person"/></span><strong>Vrijwilligers plannen</strong><small>Trainer, scoorder of begeleiding</small></button>
-      <button onClick={()=>setCoachStatsOpen(true)}><span><Icon name="stats"/></span><strong>Team stats</strong><small>Team & persoonlijke cijfers</small></button>
-      <button type="button" onClick={()=>setLineupOpen(true)}><span><Icon name="clipboard"/></span><strong>Line-ups</strong><small>Opstellingen maken & vergelijken</small></button>
-      {profile?.role==='admin'&&<button type="button" onClick={()=>setPlayerPreviewOpen(true)}><span><Icon name="person"/></span><strong>Bekijken als speelster</strong><small>Controleer agenda en aanwezigheid</small></button>}
-      {profile?.role === 'admin' && <button type="button" onClick={()=>window.location.assign('/boxscore')}><span><Icon name="clipboard"/></span><strong>Scouting</strong><small>Tegenstanders, wedstrijdvoorbereiding & scoutingkaarten</small></button>}
-      {(profile?.role === 'admin' || swingAccess === 'coach' || swingAccess === 'admin') && <button className="swing-launch" onClick={()=>setSwingAnalyzerOpen(true)}><span><Icon name="swing"/></span><strong>Swing Analyzer</strong><small>Video, coachanalyse & drills</small></button>}
-    </div>
-
-    <SectionTitle title="Aanwezigheid & historie" />
-    <div className="coach-history-group-head"><strong>Komende activiteiten</strong><small>{upcoming.length} gepland</small></div>
-    <div className="coach-session-list">{upcoming.length ? upcoming.map(ev=>{
+  const actions={
+    preparation:[['clipboard','Line-ups','Opstellingen maken & vergelijken',()=>setLineupOpen(true)],['stats','Team stats','Team & persoonlijke cijfers',()=>setCoachStatsOpen(true)],...(profile?.role==='admin'?[['clipboard','Scouting','Tegenstanders en wedstrijdvoorbereiding',()=>window.location.assign('/boxscore')]]:[])],
+    development:[...((profile?.role==='admin'||swingAccess==='coach'||swingAccess==='admin')?[['swing','Swing Analyzer','Video, analyses en oefeningen',()=>setSwingAnalyzerOpen(true)]]:[]),['stats','Spelersontwikkeling','Open de teamstatistieken en spelersprofielen',()=>setCoachStatsOpen(true)]],
+    team:[['bell','Teambericht','Bericht of pushmelding',()=>setMessageOpen(true)],['people','Invaller aanvragen','Verzoek aan een andere coach',()=>setRequestOpen(true)],['person','Vrijwilligers plannen','Trainer, scoorder of begeleiding',()=>setStaffPlannerOpen(true)],...(profile?.role==='admin'?[['person','Bekijken als speelster','Alleen-lezen controle van het spelersperspectief',()=>setPlayerPreviewOpen(true)]]:[])]
+  }
+  return <section className="coach-page og-coach">
+    <div className="og-coach-header"><div><h1>Coach</h1><p>{selectedTeam?.name}</p></div><div className="og-actions">{coachTeams.length>1&&<select aria-label="Coachteam" value={selectedTeam?.id||''} onChange={e=>setSelectedTeamId(e.target.value)}>{coachTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}<button type="button" className="primary" onClick={()=>{setEditingCoachEvent(null);setTrainingEditorOpen(true)}}>+ Activiteit</button></div></div>
+    <nav className="og-tabs" aria-label="Coachonderdelen">{[['planning','Planning'],['preparation','Wedstrijd'],['development','Ontwikkeling'],['team','Teambeheer']].map(([key,label])=><button type="button" key={key} aria-pressed={coachView===key} onClick={()=>setCoachView(key)}>{label}</button>)}</nav>
+    {coachView!=='planning'&&<div className="og-section"><SectionTitle title={coachView==='preparation'?'Wedstrijdvoorbereiding':coachView==='development'?'Ontwikkeling':'Teambeheer'}/><div className="og-list">{actions[coachView].map(([icon,title,subtitle,run])=><button type="button" className="og-action-row" key={title} onClick={run}><span><Icon name={icon}/></span><span><strong>{title}</strong><small>{subtitle}</small></span><Icon name="chevron"/></button>)}</div></div>}
+    {coachView==='planning'&&<div className="og-coach-planning"><section className="og-section">    <SectionTitle title="Komende activiteiten"/>
+    <div className="og-list">{upcoming.length ? upcoming.map(ev=>{
       const rows=ev.type==='training'?attendance.filter(a=>String(a.event_id)===String(ev.id)):gameAttendance.filter(a=>eventKeyCandidates(ev).includes(a.event_key))
       const yes=rows.filter(r=>r.status==='present'||r.status==='late').length, late=rows.filter(r=>r.status==='late').length, maybe=rows.filter(r=>r.status==='maybe').length, absent=rows.filter(r=>r.status==='absent'||r.status==='injured').length
-      return <button type="button" className="coach-session-card" key={ev.uid||`${ev.type}-${ev.id}`} onClick={()=>setDetailEvent(ev)}><div><span className="coach-session-type">{eventTypeLabel(ev)}</span><strong>{ev.title}</strong><small>{formatShortDate(ev.start)} · {formatTimeRange(ev.start,ev.end)}</small></div><div className="coach-session-count"><strong>{yes}</strong><span>aanwezig</span>{absent>0&&<small>{absent} afwezig</small>}{late>0&&<small>{late} te laat</small>}{maybe>0&&<small>{maybe} misschien</small>}<Icon name="chevron"/></div></button>
-    }) : <p className="muted coach-empty-line">Geen komende activiteiten voor dit team.</p>}</div>
-
-    <div className="coach-history-group-head history"><strong>Historie</strong><small>{past.length} afgelopen</small></div>
+      return <ActivityRow key={ev.uid||ev.type+'-'+ev.id} event={ev} onOpen={()=>setDetailEvent(ev)}><span className="og-status present">{yes} aanwezig</span>{absent>0&&<span className="og-status absent">{absent} afwezig</span>}{late>0&&<small>{late} te laat</small>}{maybe>0&&<span className="og-status maybe">{maybe} misschien</span>}</ActivityRow>
+    }) : <p className="og-empty">Geen komende activiteiten voor dit team.</p>}</div></section>
+    <section className="og-section"><div className="coach-history-group-head history"><strong>Historie</strong><small>{past.length} afgelopen</small></div>
     <div className="coach-history-tabs"><button className={historyView==='sessions'?'active':''} onClick={()=>setHistoryView('sessions')}>Activiteiten</button><button className={historyView==='players'?'active':''} onClick={()=>setHistoryView('players')}>Per speler</button></div>
     {historyView==='sessions' ? <div className="coach-history-list">{past.map(ev=>{
       const rows=ev.type==='training'?attendance.filter(a=>String(a.event_id)===String(ev.id)):gameAttendance.filter(a=>eventKeyCandidates(ev).includes(a.event_key))
       const c={present:0,absent:0,injured:0,late:0}; rows.forEach(r=>{if(c[r.status]!=null)c[r.status]++})
       return <button key={ev.uid||`${ev.type}-${ev.id}`} onClick={()=>setFinalizeSession(ev)}><div><strong>{ev.title}</strong><small>{formatShortDate(ev.start)} · {eventTypeLabel(ev)}</small></div><div className="history-statuses"><span>{c.present} aanwezig</span><span>{c.absent} afwezig</span><span>{c.injured} geblesseerd</span><span>{c.late} te laat</span></div><Icon name="chevron"/></button>
-    })}{!past.length&&<p className="muted coach-empty-line">Nog geen afgelopen activiteiten.</p>}</div> : <div className="coach-player-table"><div className="coach-player-head"><span>Speler</span><span>Gemist</span><span>Te laat</span></div>{historyRows.map(r=><article key={r.person.id} className="coach-player-profile-row" onClick={()=>setCoachPlayerProfile(r.person)} role="button" tabIndex="0"><span className="coach-player-name"><ProfileAvatar person={r.person} size="small"/><strong>{r.person.first_name || personName(r.person)}</strong></span><span><strong>{r.missed}</strong><small>{r.absent} afw · {r.injured} gebl</small></span><span><strong>{r.late}</strong></span></article>)}</div>}
+    })}{!past.length&&<p className="muted coach-empty-line">Nog geen afgelopen activiteiten.</p>}</div> : <div className="coach-player-table"><div className="coach-player-head"><span>Speler</span><span>Gemist</span><span>Te laat</span></div>{historyRows.map(r=><article key={r.person.id} className="coach-player-profile-row" onClick={()=>setCoachPlayerProfile(r.person)} role="button" tabIndex="0" onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setCoachPlayerProfile(r.person)}}}><span className="coach-player-name"><ProfileAvatar person={r.person} size="small"/><strong>{r.person.first_name || personName(r.person)}</strong></span><span><strong>{r.missed}</strong><small>{r.absent} afw · {r.injured} gebl</small></span><span><strong>{r.late}</strong></span></article>)}</div>}
 
-    <SectionTitle title="Invallers" />
+    </section></div>}
+    {coachView==='team'&&<section className="og-section"><SectionTitle title="Invallers" />
     {incomingRequests.length > 0 && <div className="coach-request-list incoming-requests">{incomingRequests.map(req=>{const requestingTeam=allTeams.find(t=>Number(t.id)===Number(req.requesting_team_id));return <article key={`incoming-${req.id}`}><button type="button" className="request-main-button" onClick={()=>setRequestDetail(req)}><div><span className="coach-session-type">VERZOEK ONTVANGEN</span><strong>{requestingTeam?.name || 'Ander team'} zoekt {req.position||`${req.slots_needed||1} invaller${Number(req.slots_needed)===1?'':'s'}`}</strong><small>{req.event_title} · {formatShortDate(req.event_start)} · {formatTimeRange(req.event_start,req.event_end)}</small>{req.event_meet_at&&<small>Verzamelen {formatClock(req.event_meet_at)}</small>}{req.event_location&&<small>{req.event_location}{req.event_address?` · ${req.event_address}`:''}</small>}<p>{req.note || 'Geen extra opmerking.'}</p></div><Icon name="chevron"/></button><button className="secondary orange-outline" onClick={()=>setNominateRequest(req)}>Speelsters voordragen</button></article>})}</div>}
     <div className="coach-request-list">{openRequests.length ? openRequests.map(req=>{
       const candidates=playerCandidates.filter(c=>c.request_id===req.id)
@@ -141,8 +136,9 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
       return <article key={req.id}><button type="button" className="request-main-button" onClick={()=>setRequestDetail(req)}><div><strong>{req.position || 'Speler gezocht'}</strong><small>{req.event_title} · {formatShortDate(req.event_start)}</small><p>Verzoek aan <strong>{targetTeam?.name || 'ander team'}</strong>{req.note?` · ${req.note}`:''}</p></div><Icon name="chevron"/></button><div className="request-chips"><span>{candidates.length} voorgedragen</span><span>{candidates.filter(c=>c.response==='available').length} beschikbaar</span><span>{candidates.filter(c=>c.response==='confirmed').length} bevestigd</span></div><div className="request-candidate-list">{candidates.filter(c=>['invited','available','confirmed'].includes(c.response)).map(c=>{const person=profiles.find(p=>p.id===c.profile_id);return <div key={c.id}><span><ProfileAvatar person={person} size="small"/><strong>{person?.first_name||personName(person)}</strong><small>{playerSportLine(person)} · {c.response==='confirmed'?'Bevestigd':c.response==='available'?'Kan meedoen':'Uitgenodigd'}</small></span>{c.response==='available'&&<button className="mini-action" onClick={()=>confirmCandidate(c)}>Bevestigen</button>}</div>})}</div></article>
     }) : <p className="muted coach-empty-line">Geen uitgaande invallerverzoeken.</p>}</div>
 
-    <SectionTitle title="Pushstatus team" />
+    <details className="og-card"><summary>Pushstatus team · {teamPlayers.filter(person=>pushEnabledIds.has(person.id)).length}/{teamPlayers.length} actief</summary>
     <div className="coach-push-list">{teamPlayers.map(person=><article key={person.id}><span><ProfileAvatar person={person} size="small"/><strong>{person.first_name||personName(person)}</strong></span><small>{pushEnabledIds.has(person.id)?'Meldingen actief':'Nog niet ingeschakeld'}</small></article>)}</div>
+    </details></section>}
 
     {lineupOpen && selectedTeam && <LineupWorkspace key={selectedTeam.id} team={selectedTeam} profiles={profiles} memberships={memberships} gameStats={gameStats} games={teamGames} gameAttendance={gameAttendance} profile={profile} session={session} onClose={()=>setLineupOpen(false)}/>}
     {playerPreviewOpen&&profile?.role==='admin'&&<PlayerPreview profile={profile} profiles={profiles} memberships={memberships} teams={allTeams} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} gameStats={gameStats} messages={messages} transportEvents={transportEvents} transportResponses={transportResponses} initialTeamId={selectedTeam?.id} onClose={()=>setPlayerPreviewOpen(false)}/>}

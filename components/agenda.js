@@ -1,5 +1,7 @@
 'use client'
 
+import { ActivityRow, AttendanceStatus } from './activity-row'
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { attendanceCoachSummary, attendanceStatusLabel, eventKeyCandidates, eventTeamMatches, eventTransportKey, eventTypeLabel, findTransportEvent, getTransportSummary, groupByMonth, ownGameAttendanceForEvent, shareEventKey, shortTeamLabel, transportStatusLabel } from '../lib/events'
 import { capitalize, formatClock, formatLongDate, formatTimeRange } from '../lib/format'
@@ -92,19 +94,12 @@ export function AgendaEventCard({ event, current, onAttendance, busy, showCoachS
   const date = new Date(event.start)
   const transport = event.type === 'game' && transportEvent ? getTransportSummary(transportEvent, transportResponses) : null
   const coachSummary = showCoachSummary ? attendanceCoachSummary(attendance, event) : ''
-  return <article className={`agenda-event-card ${event.type}`}>
-    <div className="agenda-date-block"><strong>{date.getDate()}</strong><span>{date.toLocaleDateString('nl-NL',{month:'short'}).replace('.','').toUpperCase()}</span></div>
-    <div className="agenda-card-main">
-      <span className="agenda-type-label">{eventTypeLabel(event).toUpperCase()}</span>
-      <h3>{event.title}</h3>
-      <div className="agenda-meta"><span><Icon name="clock" />{formatTimeRange(event.start,event.end)}</span>{event.location && <span><Icon name="pin" />{event.location}</span>}{event.meetAt && <span><Icon name="people" />Verzamelen {formatClock(event.meetAt)}</span>}</div>
-      {event.type === 'training' && <EventAudience event={event} compact />}
-      {event.type === 'training' && <div className="agenda-personal-status"><span>{attendanceStatusLabel(current?.status)}</span><button type="button" onClick={onDetails}>Details</button></div>}
-      {event.type === 'game' && <div className="agenda-personal-status"><span>{played ? [highlight?.score_text, highlight?'Highlight ✓':null, hasStats?'Stats ✓':null].filter(Boolean).join(' · ') || 'Gespeelde wedstrijd' : [attendanceStatusLabel(current?.status), transport ? (transport.shortage > 0 ? `${transport.shortage} plekken nodig` : 'Vervoer geregeld') : null].filter(Boolean).join(' · ')}</span><button type="button" onClick={onDetails}>Details</button></div>}
-      {coachSummary && <small className="agenda-coach-summary">{coachSummary}</small>}
-    </div>
-    <button className="agenda-card-chevron" type="button" aria-label="Details openen" onClick={onDetails}><Icon name="chevron" /></button>
-  </article>
+  return <ActivityRow event={event} onOpen={onDetails}>
+      {event.type==='training'&&<EventAudience event={event} compact/>}
+      {played?<small>{[highlight?.score_text,highlight?'Highlight ✓':null,hasStats?'Stats ✓':null].filter(Boolean).join(' · ')||'Afgelopen activiteit'}</small>:<AttendanceStatus status={current?.status} cancelled={event.status==='cancelled'}/>}
+      {!played&&transport&&<small>{transport.shortage>0?transport.shortage+' plekken nodig':'Vervoer geregeld'}</small>}
+      {coachSummary&&<small>{coachSummary}</small>}
+    </ActivityRow>
 }
 
 export function ActivityDetailModal({ event, competitions = [], profile, teams, profiles, memberships, current, onAttendance, attendanceBusy = false, gameAttendance = [], playerRequests = [], playerCandidates = [], clubLocations, transportEvent, transportResponses, highlight, gameStats = [], onChanged, onEdit, onManageAttendance, onClose }) {

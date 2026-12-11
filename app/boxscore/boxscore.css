@@ -2,15 +2,15 @@
 /* Keep the viewport width stable even when a short scouting tab has no vertical overflow. */
 html:has(.bs-shell) { scrollbar-gutter: stable; }
 @supports not (scrollbar-gutter: stable) { html:has(.bs-shell) { overflow-y: scroll; } }
-.bs-shell { width: 100%; box-sizing: border-box; max-width: 1240px; min-height: 100dvh; margin: 0 auto; background: var(--canvas); padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+.bs-shell { width: 100%; box-sizing: border-box; max-width: calc(var(--workspace-w) + 2 * var(--page-pad)); min-height: 100dvh; margin: 0 auto; background: var(--canvas); padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 .bs-shell [hidden] { display: none !important; }
 .bs-shell .bs-topbar { border-bottom: 1px solid var(--line); padding-inline: clamp(16px,3vw,32px); }
 .bs-shell .brand-lockup { text-decoration: none; }
 .bs-shell .bs-back { text-decoration: none; font-size: 12px; font-weight: 750; color: var(--og-orange-dark); white-space: nowrap; padding: 9px 0; }
-.bs-content { padding: clamp(14px,3vw,32px); display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; min-width: 0; }
+.bs-content { padding: clamp(16px,2.4vw,24px); display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; min-width: 0; }
 .bs-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-width: 0; }
 .bs-heading > div { min-width: 0; }
-.bs-heading h1 { font-family: "Barlow Condensed", Inter, sans-serif; font-size: clamp(35px,5vw,47px); font-weight: 800; line-height: 1; letter-spacing: -.015em; text-transform: uppercase; margin: 4px 0 7px; }
+.bs-heading h1 { font-family: "Barlow Condensed", Inter, sans-serif; font-size: 28px; font-weight: 800; line-height: 1; letter-spacing: -.015em; text-transform: uppercase; margin: 4px 0 7px; }
 .bs-heading p:not(.eyebrow), .bs-subtle { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 0; }
 .bs-shell .bs-button { width: auto; min-height: 40px; padding: 10px 15px; border-radius: var(--radius-control,11px); font-size: 12px; white-space: normal; font-weight: 750; }
 .bs-heading > button { flex-shrink: 0; }
@@ -19,10 +19,10 @@ html:has(.bs-shell) { scrollbar-gutter: stable; }
 .bs-shell .bs-nav button[aria-current="page"] { color: white; background: var(--ink); }
 .bs-nav svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .bs-nav button[aria-current="page"] svg { color: var(--og-orange); }
-.bs-panel { min-width: 0; background: white; border: 1px solid var(--line); border-radius: var(--radius-card,14px); padding: clamp(15px,2.4vw,25px); box-shadow: var(--shadow); display: grid; gap: 16px; align-content: start; }
+.bs-panel { min-width: 0; background: white; border: 1px solid var(--line); border-radius: var(--radius-card,14px); padding: 16px; box-shadow: var(--shadow); display: grid; gap: 16px; align-content: start; }
 .bs-panel h2, .bs-panel h3, .bs-panel h4, .bs-panel p { margin: 0; }
-.bs-panel h2 { font-size: 21px; }
-.bs-panel h3 { font-size: 17px; }
+.bs-panel h2 { font-size: 20px; }
+.bs-panel h3 { font-size: 16px; }
 .bs-panel h4 { font-size: 15px; letter-spacing: -.015em; margin-top: 6px; }
 .bs-panel p { font-size: 12px; color: var(--muted); line-height: 1.55; }
 .bs-panel strong { color: var(--ink); }
@@ -38,8 +38,8 @@ html:has(.bs-shell) { scrollbar-gutter: stable; }
 .bs-shell input[type="checkbox"] { width: 17px; height: 17px; padding: 0; margin: 1px 0 0; flex: 0 0 auto; accent-color: var(--og-orange-dark); }
 .bs-table-wrap { width: 100%; min-width: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 11px; overscroll-behavior-x: contain; }
 .bs-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 12px; font-variant-numeric: tabular-nums; }
-.bs-table th, .bs-table td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.bs-table th { background: var(--soft); color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .035em; font-weight: 800; }
+.bs-table th, .bs-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.bs-table th { background: var(--soft); color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 800; }
 .bs-table tbody tr:last-child td { border-bottom: 0; }
 .bs-table tbody tr:nth-child(even) { background: #faf9f7; }
 .bs-table tbody tr:hover { background: #fff5ed; }

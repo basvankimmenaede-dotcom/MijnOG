@@ -108,7 +108,7 @@ export function Team({ session, profile, teams, competitions = [], profiles, mem
     setBusy(false)
   }
 
-  return <section>
+  return <section className="og-team-page">
     <ScreenHeader title="Team" />
     <SectionTitle title={teams.length === 1 ? 'Mijn team' : 'Mijn teams'} />
     {sortedOwnTeams.length ? <div className="team-grid">{sortedOwnTeams.map(team => <button className="team-card clickable-team" key={team.id} onClick={() => setSelectedTeam(team)}>
@@ -170,11 +170,11 @@ export function TeamPeopleSection({ title, rows, admin, busy, onAvatar, onPerson
     return av - bv || personName(a.person).localeCompare(personName(b.person),'nl')
   }) : rows
   return <section className="team-people-section"><div className="team-people-heading"><h3>{title}</h3><span>{displayRows.length}</span></div>
-    {displayRows.length ? <div className={`team-people-grid ${displayRows.length % 2 === 1 ? 'odd-count' : ''}`}>{displayRows.map(row => { const openable=onPerson && canOpenPerson?.(row.person); return <article className={`team-person ${openable?'profile-openable':''}`} key={row.id} onClick={()=>openable&&onPerson(row.person)} role={openable?'button':undefined} tabIndex={openable?0:undefined} onKeyDown={e=>{if(openable&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onPerson(row.person)}}}>
-      <div className="team-person-avatar-wrap"><ProfileAvatar person={row.person} size="large" />{admin && <label className="avatar-admin-edit" title="Profielfoto aanpassen" onClick={e=>e.stopPropagation()}><Icon name="edit" /><input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) onAvatar(row.person,file); e.target.value='' }} /></label>}</div>
+    {displayRows.length ? <div className="og-team-roster">{displayRows.map(row => { const openable=onPerson && canOpenPerson?.(row.person); return <article className={`og-team-member ${openable?'profile-openable':''}`} key={row.id} onClick={()=>openable&&onPerson(row.person)} role={openable?'button':undefined} tabIndex={openable?0:undefined} onKeyDown={e=>{if(openable&&e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onPerson(row.person)}}}>
+      <div className="team-person-avatar-wrap"><ProfileAvatar person={row.person} size="small" />{admin && <label className="avatar-admin-edit" title="Profielfoto aanpassen" onClick={e=>e.stopPropagation()}><Icon name="edit" /><input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) onAvatar(row.person,file); e.target.value='' }} /></label>}</div>
       <strong>{row.member_role==='player' ? teamDisplayName(row.person) : personName(row.person)}</strong>
       <small>{row.member_role==='player' ? <TeamPlayerMeta person={row.person}/> : staffRoleLabel(row.team_function || (row.member_role==='coach'?'head_coach':'team_manager'))}</small>
-      {openable && <span className="profile-open-hint">Bekijk profiel</span>}
+      {openable&&<Icon name="chevron"/>}
     </article>})}</div> : <div className="admin-empty">Nog geen {title.toLowerCase()} gekoppeld.</div>}
   </section>
 }

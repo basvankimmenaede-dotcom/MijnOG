@@ -1,0 +1,116 @@
+/* Daily pages, aligned to the same spacing and card primitives. */
+.og-home{container-type:inline-size;display:grid;gap:24px;min-width:0}
+.og-home-intro h1{font-size:28px;margin:0}
+.og-home-intro p{font-size:13px;color:var(--muted);margin:3px 0 0}
+.og-home-alerts{display:grid;gap:8px;min-width:0}
+.og-home-alerts:empty{display:none}
+.og-home-alerts>*{margin:0}
+.og-home-grid{display:grid;gap:24px;min-width:0}
+.og-home-main,.og-home-side{display:grid;align-content:start;gap:24px;min-width:0}
+.og-next-event{display:grid;gap:12px;border-left:3px solid var(--og-orange)}
+.og-next-event>.og-activity{padding:0;grid-template-columns:52px minmax(0,1fr) 20px}
+.og-next-event .og-activity-date{min-height:60px}
+.og-next-event .og-activity-title{font-size:17px}
+.og-next-event .og-activity-extra{margin-top:2px}
+.og-next-event .attendance-buttons{margin:0}
+.og-next-event .attendance-btn{min-height:44px}
+.og-home-team-row{display:grid;grid-template-columns:48px minmax(0,1fr) 20px;gap:12px;align-items:center;width:100%;border:0;background:#fff;color:var(--ink);text-align:left;padding:12px 14px}
+.og-home-team-row>.team-thumb-image,.og-home-team-row>.soft-icon{width:48px;height:40px;min-width:48px;object-fit:cover;border-radius:8px}
+.og-home-team-row>span:nth-child(2){min-width:0;display:grid;gap:2px}
+.og-home-team-row small{color:var(--muted);font-size:12px}
+.og-home-team-row>.icon{width:18px;color:var(--muted)}
+.og-news-row{display:flex;gap:10px;padding:12px 14px;align-items:flex-start}
+.og-news-row>.icon{width:20px;color:var(--action)}
+.og-news-row>div{min-width:0}
+.og-news-row p{font-size:13px;margin:3px 0 6px;white-space:pre-wrap}
+.og-news-row small{color:var(--muted);font-size:12px}
+@container(min-width:720px){.og-home-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.og-coach{display:grid;gap:16px;min-width:0}
+.og-coach-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.og-coach-header h1{font-size:28px;margin:0}
+.og-coach-header p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.og-coach-header .og-actions select{width:auto;max-width:100%;min-width:120px}
+.og-coach-header .og-actions>.primary{min-width:0}
+.og-coach-workspace{display:grid;gap:24px;min-width:0;align-items:start}
+.og-coach-planning{display:grid;gap:24px;min-width:0;align-items:start}
+.og-coach-module-grid{display:grid;gap:12px;min-width:0;align-items:start}
+.og-coach .coach-history-group-head{margin:0}
+.og-coach .coach-history-list,.og-coach .coach-request-list{gap:8px}
+.og-coach .coach-history-list>button,.og-coach .coach-request-list article,.og-coach .coach-player-table{border-radius:var(--radius-card);padding:12px}
+.og-coach .coach-player-table{padding:0}
+.og-coach .coach-history-tabs{margin:0}
+.og-coach .coach-empty-line{padding:12px;border-radius:var(--radius-card);font-size:13px}
+.og-coach .coach-push-list{margin-top:12px}
+.og-coach .coach-push-list article{padding:8px 0}
+.og-coach .coach-push-list small{font-size:12px}
+.og-coach .og-tabs>button{font-size:13px}
+.og-coach .history-statuses span{font-size:12px}
+.og-coach .coach-player-name strong{overflow-wrap:anywhere}
+.og-team-page{display:grid;gap:16px;min-width:0}
+.og-team-page .team-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.og-team-page .team-grid .team-card{min-height:72px;grid-template-columns:68px minmax(0,1fr) 20px;gap:12px;padding:12px;border-radius:var(--radius-card)}
+.og-team-page .team-grid .team-card>.team-thumb-image,.og-team-page .team-grid .team-card>.soft-icon.large{width:68px;height:48px;min-width:68px;border-radius:8px}
+.og-team-page .team-card h2{font:700 15px/1.35 var(--font-ui);white-space:normal;overflow-wrap:anywhere}
+.og-team-page .team-card p,.og-team-page .team-card small{font-size:12px}
+.og-team-roster{display:grid;grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden}
+.og-team-member{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;align-items:center;min-height:64px;padding:12px;min-width:0;text-align:left}
+.og-team-member+.og-team-member{border-top:1px solid var(--line)}
+.og-team-member .team-person-avatar-wrap{grid-row:1/3;margin:0}
+.og-team-member .profile-avatar-small{width:40px;height:40px}
+.og-team-member>strong{font-size:14px;overflow-wrap:anywhere;line-height:1.3}
+.og-team-member>small{grid-column:2;font-size:12px;color:var(--muted);line-height:1.35}
+.og-team-member>.icon{grid-column:3;grid-row:1/3;width:18px;color:var(--muted)}
+.og-team-member.profile-openable{cursor:pointer}
+.og-team-member .avatar-admin-edit{right:-2px;bottom:-2px}
+.og-team-member .avatar-admin-edit input{min-height:0}
+.agenda-page{gap:16px;min-width:0}
+.agenda-page .agenda-card-list{gap:24px}
+.agenda-page .agenda-month{gap:10px}
+.agenda-page .agenda-month-cards{display:block;border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden;background:#fff}
+.agenda-page .filter-chip{min-height:40px;font-size:12px}
+.agenda-page .agenda-filter-label{font-size:12px;letter-spacing:0;text-transform:none}
+.agenda-page .agenda-filter-block{gap:6px}
+.agenda-page .agenda-month>h2{font-size:20px;letter-spacing:0;text-transform:none}
+.stats-growth-page{display:grid;gap:16px;min-width:0}
+.stats-growth-page .stats-growth-hero{gap:12px}
+.stats-growth-page .stats-growth-person,.stats-growth-page .stats-attendance-summary{border-radius:var(--radius-card)}
+.stats-growth-page .stats-game-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px}
+.stats-growth-page .stats-game-card,.stats-growth-page .stats-development-card{grid-column:auto;border-radius:var(--radius-card);padding:12px;grid-template-rows:auto auto minmax(32px,auto) 40px auto;min-height:0}
+.stats-growth-page .stats-game-card>span,.stats-growth-page .stats-game-card>small,.stats-growth-page .stats-game-card>em{font-size:12px;white-space:normal;line-height:1.35}
+.stats-growth-page .stats-game-card>strong{font-size:24px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stats-growth-page .stats-section{margin:0;min-width:0}
+.stats-growth-page .stats-section-heading{gap:12px;flex-wrap:wrap}
+.stats-growth-page .stats-section-heading .secondary{width:auto;min-height:40px}
+.stats-growth-page .stats-context-filters{margin:0}
+.og-lineup-workspace{max-width:960px;width:min(100%,960px)}
+.og-lineup-workspace .detail-modal-body{display:grid;gap:16px;align-content:start}
+.og-lineup-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.og-lineup-toolbar .primary{width:auto}
+.og-lineup-drafts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:12px}
+.og-lineup-draft{display:grid;gap:12px}
+.og-lineup-draft h3{font-family:var(--font-ui);font-size:16px;overflow-wrap:anywhere}
+.og-lineup-draft p{margin:0;font-size:13px}
+.og-lineup-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.og-lineup-metrics>div{display:grid;gap:3px;padding:8px;background:var(--canvas);border-radius:8px}
+.og-lineup-metrics small{font-size:12px;color:var(--muted)}
+.og-lineup-metrics strong{font-size:18px;font-variant-numeric:tabular-nums}
+.og-lineup-link{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.og-lineup-link .secondary{width:auto}
+.og-lineup-draft .og-actions .secondary{font-size:12px;min-height:36px;padding:7px 10px}
+.og-lineup-draft .danger-link{font-size:12px;padding:8px}
+.player-preview-shell .og-home{gap:16px}
+.player-preview-shell .og-home-grid{grid-template-columns:1fr}
+@media(min-width:1024px){
+  .og-coach-planning{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .og-coach-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .og-team-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .og-team-member+.og-team-member{border-top:0}
+  .og-team-member:nth-child(n+3){border-top:1px solid var(--line)}
+  .og-team-member:nth-child(even){border-left:1px solid var(--line)}
+}
+@media(max-width:767px){
+  .og-coach-header .og-actions{width:100%}
+  .og-coach-header .og-actions select{flex:1}
+  .og-coach .og-tabs>button{font-size:12px}
+  .og-lineup-toolbar{grid-template-columns:1fr}
+}

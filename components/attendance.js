@@ -19,7 +19,7 @@ export function TrainingDetailModal({ event, current, onAttendance, busy, canMan
 }
 
 export function AttendanceButtons({ current, onSelect, busy, compact=false }) {
-  return <div className={`attendance-buttons ${compact?'compact':''}`}><button className={current==='present'?'attendance-btn present active':'attendance-btn present'} disabled={busy} onClick={() => onSelect('present')}>✓ Aanwezig</button><button className={current==='maybe'?'attendance-btn maybe active':'attendance-btn maybe'} disabled={busy} onClick={() => onSelect('maybe')}>? Misschien</button><button className={current==='absent'?'attendance-btn absent active':'attendance-btn absent'} disabled={busy} onClick={() => onSelect('absent')}>✕ Afwezig</button></div>
+  return <div className={`attendance-buttons ${compact?'compact':''}`}><button type="button" aria-pressed={current==='present'} className={current==='present'?'attendance-btn present active':'attendance-btn present'} disabled={busy} onClick={() => onSelect('present')}>✓ Aanwezig</button><button type="button" aria-pressed={current==='maybe'} className={current==='maybe'?'attendance-btn maybe active':'attendance-btn maybe'} disabled={busy} onClick={() => onSelect('maybe')}>? Misschien</button><button type="button" aria-pressed={current==='absent'} className={current==='absent'?'attendance-btn absent active':'attendance-btn absent'} disabled={busy} onClick={() => onSelect('absent')}>✕ Afwezig</button></div>
 }
 
 export function AttendanceSummary({ event, rows, profiles, memberships, expanded=false }) {
