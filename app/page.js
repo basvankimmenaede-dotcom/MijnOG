@@ -23,6 +23,8 @@ export default function HomePage() {
   const [message, setMessage] = useState('')
   const [activeTab, setActiveTab] = useState('Home')
   const [profile, setProfile] = useState(null)
+  const [clubSeasons,setClubSeasons]=useState([])
+  const [ownSeasonTeams,setOwnSeasonTeams]=useState([])
   const [teams, setTeams] = useState([])
   const [calendarConnection, setCalendarConnection] = useState(null)
   const [calendarEvents, setCalendarEvents] = useState([])
@@ -81,7 +83,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!session?.user?.id) {
-      setProfile(null); setTeams([]); setCalendarConnection(null); setCalendarEvents([]); setTrainingEvents([]); setAttendance([]); setVisibleProfiles([]); setAllMemberships([]); setEventTeamLinks([]); setEventParticipantLinks([]); setClubLocations([]); setTransportEvents([]); setTransportResponses([]); setTeamMessages([]); setGameAttendance([]); setPlayerRequests([]); setPlayerRequestCandidates([]); setPushSubscriptions([]); setPlayerGameStats([]); setPlayerMeasurements([]); setPlayerCards([]); setPlayerCardMetrics([]); setPlayerPitchingStats([]); setGameHighlights([]); setCompetitions([]); setSwingAccess(null); loadedDataRef.current.clear(); loadingDataRef.current.clear(); fullEventsLoadedRef.current = false
+      setProfile(null); setClubSeasons([]); setOwnSeasonTeams([]); setTeams([]); setCalendarConnection(null); setCalendarEvents([]); setTrainingEvents([]); setAttendance([]); setVisibleProfiles([]); setAllMemberships([]); setEventTeamLinks([]); setEventParticipantLinks([]); setClubLocations([]); setTransportEvents([]); setTransportResponses([]); setTeamMessages([]); setGameAttendance([]); setPlayerRequests([]); setPlayerRequestCandidates([]); setPushSubscriptions([]); setPlayerGameStats([]); setPlayerMeasurements([]); setPlayerCards([]); setPlayerCardMetrics([]); setPlayerPitchingStats([]); setGameHighlights([]); setCompetitions([]); setSwingAccess(null); loadedDataRef.current.clear(); loadingDataRef.current.clear(); fullEventsLoadedRef.current = false
       return
     }
     loadUserData(session.user.id, session.access_token)
@@ -120,12 +122,15 @@ export default function HomePage() {
     // v3.1.34: de eerste schermweergave haalt alleen de data op die Home echt nodig heeft.
     // Zware tabellen (spelers, stats, metingen, aanwezigheidshistorie, enz.) worden pas
     // geladen wanneer de gebruiker de betreffende tab opent.
-    const [profileResult, teamResult, calendarResult] = await Promise.all([
+    const [profileResult, teamResult, calendarResult,seasonResult] = await Promise.all([
       timedQuery('BOOT profile', supabase.from('profiles').select('*').eq('id', userId).maybeSingle()),
-      timedQuery('BOOT own teams', supabase.from('team_members').select('member_role, teams(id, name, sport, season_id, is_active, team_photo_url, foys_match_text, seasons(is_active))').eq('profile_id', userId)),
-      timedQuery('BOOT FOYS connection', supabase.from('calendar_connections').select('*').eq('profile_id', userId).eq('provider', 'foys').maybeSingle())
+      timedQuery('BOOT own teams', supabase.from('team_members').select('member_role, teams(id, name, sport, season_id, is_active, team_photo_url, foys_match_text, seasons(name,is_active))').eq('profile_id', userId)),
+      timedQuery('BOOT FOYS connection', supabase.from('calendar_connections').select('*').eq('profile_id', userId).eq('provider', 'foys').maybeSingle()),
+      timedQuery('BOOT club seasons',supabase.from('seasons').select('id,name,is_active'))
     ])
 
+    if(!seasonResult.error)setClubSeasons(seasonResult.data||[])
+    if(!teamResult.error)setOwnSeasonTeams((teamResult.data||[]).filter(row=>row.teams).map(row=>({...row.teams,member_role:row.member_role})))
     if (profileResult.error) setMessage(`Profiel kon niet worden geladen: ${profileResult.error.message}`)
     else setProfile(profileResult.data)
     if (teamResult.error) setMessage(`Teamgegevens konden niet worden geladen: ${teamResult.error.message}`)
@@ -139,7 +144,7 @@ export default function HomePage() {
     const eventResult = await timedQuery('BOOT recent events', supabase.from('events').select('*').gte('start_at', since).order('start_at', { ascending: true }))
     const eventIds = (eventResult.data || []).map(row => row.id).filter(id => id != null)
     const [eventTeamsResult, eventParticipantsResult] = eventIds.length ? await Promise.all([
-      timedQuery('BOOT event teams', supabase.from('event_teams').select('event_id,team_id,teams(id,name,sport)').in('event_id', eventIds)),
+      timedQuery('BOOT event teams', supabase.from('event_teams').select('event_id,team_id,teams(id,name,sport,season_id,is_active,seasons(name,is_active))').in('event_id', eventIds)),
       timedQuery('BOOT event participants', supabase.from('event_participants').select('event_id,profile_id').in('event_id', eventIds))
     ]) : [{ data: [], error: null }, { data: [], error: null }]
 
@@ -172,7 +177,7 @@ export default function HomePage() {
     if (eventResult.error) return
     const eventIds = (eventResult.data || []).map(row => row.id).filter(id => id != null)
     const [eventTeamsResult, eventParticipantsResult] = eventIds.length ? await Promise.all([
-      timedQuery('LAZY full event teams', supabase.from('event_teams').select('event_id,team_id,teams(id,name,sport)').in('event_id', eventIds)),
+      timedQuery('LAZY full event teams', supabase.from('event_teams').select('event_id,team_id,teams(id,name,sport,season_id,is_active,seasons(name,is_active))').in('event_id', eventIds)),
       timedQuery('LAZY full event participants', supabase.from('event_participants').select('event_id,profile_id').in('event_id', eventIds))
     ]) : [{ data: [], error: null }, { data: [], error: null }]
     const teamLinks = eventTeamsResult.data ?? []
@@ -210,11 +215,11 @@ export default function HomePage() {
         case 'playerRequests': result = await timedQuery('LAZY player requests', supabase.from('player_requests_safe').select('*').order('created_at', { ascending: false })); if (!result.error) setPlayerRequests(result.data ?? []); break
         case 'playerCandidates': result = await timedQuery('LAZY request candidates', supabase.from('player_request_candidates').select('*')); if (!result.error) setPlayerRequestCandidates(result.data ?? []); break
         case 'pushSubscriptions': result = await timedQuery('LAZY push subscriptions', supabase.from('push_subscriptions').select('profile_id,enabled').eq('enabled', true)); if (!result.error) setPushSubscriptions(result.data ?? []); break
-        case 'gameStats': result = await timedQuery('LAZY game stats', supabase.from('player_game_stats').select('*,teams(id,name,sport)').order('game_date', { ascending: true })); if (!result.error) setPlayerGameStats(result.data ?? []); break
+        case 'gameStats': result = await timedQuery('LAZY game stats', supabase.from('player_game_stats').select('*,teams(id,name,sport,season_id,is_active,seasons(name,is_active))').order('game_date', { ascending: true })); if (!result.error) setPlayerGameStats(result.data ?? []); break
         case 'measurements': result = await timedQuery('LAZY measurements', supabase.from('player_measurements').select('*').order('measured_at', { ascending: true })); if (!result.error) setPlayerMeasurements(result.data ?? []); break
         case 'cards': result = await timedQuery('LAZY player cards', supabase.from('player_cards').select('*').order('sort_order', { ascending: true })); if (!result.error) setPlayerCards(result.data ?? []); break
         case 'cardMetrics': result = await timedQuery('LAZY card metrics', supabase.from('player_card_metrics').select('*').order('sort_order', { ascending: true })); if (!result.error) setPlayerCardMetrics(result.data ?? []); break
-        case 'pitchingStats': result = await timedQuery('LAZY pitching stats', supabase.from('player_pitching_stats').select('*').order('game_date', { ascending: true })); if (!result.error) setPlayerPitchingStats(result.data ?? []); break
+        case 'pitchingStats': result = await timedQuery('LAZY pitching stats', supabase.from('player_pitching_stats').select('*,teams(id,name,sport,season_id,is_active,seasons(name,is_active))').order('game_date', { ascending: true })); if (!result.error) setPlayerPitchingStats(result.data ?? []); break
         case 'highlights': result = await timedQuery('LAZY highlights', supabase.from('game_highlights').select('*').order('updated_at', { ascending: false })); if (!result.error) setGameHighlights(result.data ?? []); break
         case 'competitions': result = await timedQuery('LAZY competitions', supabase.from('competitions').select('*').eq('is_active', true).order('season_year', { ascending: false }).order('name')); if (!result.error) setCompetitions(result.data ?? []); break
         case 'swingAccess': result = await timedQuery('LAZY swing access', supabase.from('swing_analyzer_permissions').select('access_level').eq('profile_id', userId).maybeSingle()); if (!result.error) setSwingAccess(profile?.role === 'admin' ? 'admin' : result.data?.access_level || null); break
@@ -255,7 +260,7 @@ export default function HomePage() {
     if (eventResult.error) return
     const eventIds = (eventResult.data || []).map(row => row.id).filter(id => id != null)
     const [eventTeamsResult, eventParticipantsResult] = eventIds.length ? await Promise.all([
-      timedQuery('REFRESH event teams', supabase.from('event_teams').select('event_id,team_id,teams(id,name,sport)').in('event_id', eventIds)),
+      timedQuery('REFRESH event teams', supabase.from('event_teams').select('event_id,team_id,teams(id,name,sport,season_id,is_active,seasons(name,is_active))').in('event_id', eventIds)),
       timedQuery('REFRESH event participants', supabase.from('event_participants').select('event_id,profile_id').in('event_id', eventIds))
     ]) : [{ data: [], error: null }, { data: [], error: null }]
     if (eventTeamsResult.error || eventParticipantsResult.error) return
@@ -437,9 +442,9 @@ export default function HomePage() {
         <StaffInvitations session={session} events={trainingEvents} onChanged={refreshAppData} />
         {activeTab === 'Home' && <Dashboard session={session} profile={profile} teams={teams} events={allEvents} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} onRefresh={refreshAppData} transportEvents={transportEvents} transportResponses={transportResponses} calendarConnection={calendarConnection} calendarState={calendarState} ownAttendance={ownAttendance} ownGameAttendance={ownGameAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onAgenda={() => navigate('Agenda')} onTeam={() => navigate('Team')} onStats={() => navigate('Stats')} onMore={() => navigate('Meer')} />}
         {activeTab === 'Agenda' && <Agenda events={allEvents} connection={calendarConnection} competitions={competitions} gameHighlights={gameHighlights} gameStats={playerGameStats} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} transportEvents={transportEvents} transportResponses={transportResponses} clubLocations={clubLocations} state={calendarState} profile={profile} teams={teams} attendance={attendance} visibleProfiles={visibleProfiles} memberships={allMemberships} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onGoMore={() => navigate('Meer')} />}
-        {activeTab === 'Stats' && <Stats profile={profile} teams={teams} competitions={competitions} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={visibleTrainingEvents} calendarEvents={calendarEvents} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={allMemberships} onPrepareProfile={()=>Promise.all(['memberships','cards','cardMetrics','pitchingStats'].map(key=>ensureData(key)))} onSaved={refreshAppData} />}
-        {activeTab === 'Coach' && isCoachUser && <CoachDashboard session={session} competitions={competitions} profile={profile} teams={teams} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} profiles={visibleProfiles} memberships={allMemberships} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} clubLocations={clubLocations} transportEvents={transportEvents} transportResponses={transportResponses} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onMessage={setMessage} swingAccess={swingAccess} />}
-        {activeTab === 'Team' && <Team session={session} competitions={competitions} profile={profile} teams={teams} profiles={visibleProfiles} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} onSaved={refreshAppData} onMessage={setMessage} />}
+        {activeTab === 'Stats' && <Stats clubSeasons={clubSeasons} seasonTeams={ownSeasonTeams} profile={profile} teams={teams} competitions={competitions} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={visibleTrainingEvents} calendarEvents={calendarEvents} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={allMemberships} onPrepareProfile={()=>Promise.all(['memberships','cards','cardMetrics','pitchingStats'].map(key=>ensureData(key)))} onSaved={refreshAppData} />}
+        {activeTab === 'Coach' && isCoachUser && <CoachDashboard clubSeasons={clubSeasons} session={session} competitions={competitions} profile={profile} teams={teams} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} profiles={visibleProfiles} memberships={allMemberships} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} clubLocations={clubLocations} transportEvents={transportEvents} transportResponses={transportResponses} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onMessage={setMessage} swingAccess={swingAccess} />}
+        {activeTab === 'Team' && <Team clubSeasons={clubSeasons} session={session} competitions={competitions} profile={profile} teams={teams} profiles={visibleProfiles} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} onSaved={refreshAppData} onMessage={setMessage} />}
         {activeTab === 'Meer' && <More session={session} competitions={competitions} profile={profile} teams={teams} calendar={calendarConnection} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} onSaved={refreshAppData} onMessage={setMessage} />}
       </section>
       <nav className="bottom-nav og-nav" aria-label="Hoofdnavigatie"><span className="og-nav-heading">Mijn OG</span>{navTabs.map(tab => <button type="button" key={tab} className={activeTab === tab ? 'nav-item active' : 'nav-item'} aria-current={activeTab===tab?'page':undefined} onClick={() => navigate(tab)}><Icon name={iconNameForTab(tab)} /><small>{tab==='Meer'?'Profiel':tab}</small></button>)}{profile?.role==='admin'&&<a href="/boxscore" className="nav-item og-desktop-only"><Icon name="stats"/><small>Scouting</small></a>}</nav>

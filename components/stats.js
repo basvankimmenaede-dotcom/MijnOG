@@ -1,5 +1,7 @@
 'use client'
 
+import { playerSeasonOptions, statYear, seasonTeamOptions } from '../lib/seasons.mjs'
+
 import { useSessionPreference } from './use-session-preference'
 
 import { useState } from 'react'
@@ -36,17 +38,13 @@ export function PlayerGameHistoryModal({ person, rows = [], competitions = [], t
   </SettingsModal>
 }
 
-export function Stats({ profile, teams = [], competitions = [], attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], memberships = [], onPrepareProfile, onSaved }) {
+export function Stats({ profile, clubSeasons=[], seasonTeams=[], teams = [], competitions = [], attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], memberships = [], onPrepareProfile, onSaved }) {
   const [statsView,setStatsView]=useState('overview')
   const allOwnGames=gameStats.filter(row=>row.profile_id===profile?.id).sort((a,b)=>new Date(a.game_date)-new Date(b.game_date))
-  const gameYears=[...new Set(allOwnGames.map(statSeasonYear).filter(Boolean))].sort((a,b)=>b-a)
-  const yearOptions=[...new Set([
-    ...gameYears,
-    ...gameAttendance.filter(r=>r.profile_id===profile?.id).map(r=>new Date(r.event_start).getFullYear()).filter(Number.isFinite),
-    ...trainingEvents.map(e=>new Date(e.start).getFullYear()).filter(Number.isFinite)
-  ])].sort((a,b)=>b-a)
-  const defaultYear=String(gameYears[0]||yearOptions[0]||new Date().getFullYear())
-  const [storedYear,setSeasonYear]=useSessionPreference(profile?.id,'stats-season',defaultYear)
+  const statsTeams=seasonTeams.length?seasonTeams:teams
+  const {current,years:yearOptions}=playerSeasonOptions({teams:statsTeams,seasons:clubSeasons,games:allOwnGames,pitching:pitchingStats,competitions,attendance,gameAttendance,trainingEvents,calendarEvents,personId:profile?.id})
+  const defaultYear=String(current)
+  const [storedYear,setSeasonYear]=useSessionPreference(profile?.id,'stats-season-v2:'+defaultYear,'')
   const seasonYear=yearOptions.some(y=>String(y)===String(storedYear))?String(storedYear):defaultYear
   const [teamFilter,setTeamFilter]=useState('total')
   const [competitionFilter,setCompetitionFilter]=useState('total')
@@ -54,8 +52,8 @@ export function Stats({ profile, teams = [], competitions = [], attendance = [],
   const [ownProfileOpen,setOwnProfileOpen]=useState(false)
   const [profileOpening,setProfileOpening]=useState(false)
   const year=Number(seasonYear)
-  const seasonGames=allOwnGames.filter(row=>statSeasonYear(row)===year)
-  const teamOptions=playerTeamOptions(seasonGames,teams)
+  const seasonGames=allOwnGames.filter(row=>statYear(row,competitions,statsTeams)===year)
+  const teamOptions=seasonTeamOptions(seasonGames,statsTeams,year)
   const teamGames=teamFilter==='total'?seasonGames:seasonGames.filter(row=>String(row.team_id)===String(teamFilter))
   const competitionOptions=playerCompetitionOptions(teamGames,competitions)
   const ownGames=competitionFilter==='total'?teamGames:teamGames.filter(row=>competitionKeyForStat(row,competitions)===competitionFilter)
@@ -64,8 +62,8 @@ export function Stats({ profile, teams = [], competitions = [], attendance = [],
   const last5=battingRates(ownGames.slice(-5))
   const rolling=ownGames.map((_,idx)=>battingRates(ownGames.slice(0,idx+1)))
   const team=teams.find(t=>t.member_role==='player') || teams[0]
-  const selectedStatsTeam=teamFilter==='total'?null:teams.find(t=>String(t.id)===String(teamFilter))||null
-  const att=attendanceStatsForPerson(profile?.id,selectedStatsTeam,attendance,gameAttendance,trainingEvents,calendarEvents,year)
+  const selectedStatsTeam=teamFilter==='total'?null:teamOptions.find(t=>String(t.id)===String(teamFilter))||null
+  const att=attendanceStatsForPerson(profile?.id,selectedStatsTeam,attendance,gameAttendance,trainingEvents,calendarEvents,year,{teams:statsTeams,competitions})
   const fmtRate=v=>v==null?'—':Number(v).toFixed(3).replace(/^0/,'')
   const metricSeries=type=>ownMeasurements.filter(r=>r.metric_type===type)
   const exitSeries=metricSeries('exit_velocity'), home1Series=metricSeries('home_to_first')
@@ -100,6 +98,6 @@ export function Stats({ profile, teams = [], competitions = [], attendance = [],
     {statsView==='games' && <section className="stats-section"><div className="stats-section-heading"><div><h3>Mijn wedstrijden</h3><p>{year} · {teamFilter==='total'?'Alle teams':teamOptions.find(t=>t.id===teamFilter)?.name} · {competitionFilter==='total'?'Alle competities':competitionOptions.find(c=>c.key===competitionFilter)?.name}</p></div></div>{ownGames.length?<div className="stats-game-history">{[...ownGames].reverse().map(row=><article key={row.id||row.game_key}><div className="stats-game-history-head"><span>{new Date(row.game_date).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})} · {competitionNameForStat(row,competitions)}</span><strong>{row.opponent||'Wedstrijd'}</strong></div><div className="stats-game-history-values"><span><b>{Number(row.ab||0)}</b> AB</span><span><b>{Number(row.h||0)}</b> H</span><span><b>{row.partial_batting?'—':Number(row.rbi||0)}</b> RBI</span><span><b>{row.partial_batting?'—':Number(row.sb||0)}</b> SB</span><span><b>{statRate(Number(row.ab)?Number(row.h||0)/Number(row.ab):null)}</b> AVG</span></div></article>)}</div>:<div className="stats-empty-state">Nog geen wedstrijdgegevens</div>}</section>}
     {statsView==='trends' && <><section className="stats-section"><div className="stats-section-heading"><div><h3>Slagontwikkeling</h3><p>{year} · {teamFilter==='total'?'Alle teams':teamOptions.find(t=>t.id===teamFilter)?.name} · {competitionFilter==='total'?'Totaal':competitionOptions.find(c=>c.key===competitionFilter)?.name}</p>{season.hasPartial&&<small>Historische 2026-import bevat alleen de beschikbare slagstatistieken uit de bron.</small>}</div></div>{ownGames.length?<div className="stats-trend-grid"><article><span>AVG</span><strong>{fmtRate(season.avg)}</strong><StatsSparkline values={rolling.map(r=>r.avg).filter(v=>v!=null)}/><small>Laatste 5 · {fmtRate(last5.avg)}</small></article></div>:<div className="stats-empty-state">Nog geen wedstrijdgegevens</div>}</section></>}
     {gameHistoryOpen&&<PlayerGameHistoryModal person={profile} rows={ownGames} competitions={competitions} teams={teams} context={`${year} · ${teamFilter==='total'?'Alle teams':teamOptions.find(t=>t.id===teamFilter)?.name||'Team'} · ${competitionFilter==='total'?'Alle competities':competitionOptions.find(c=>c.key===competitionFilter)?.name||'Competitie'}`} onClose={()=>setGameHistoryOpen(false)}/>}
-    {ownProfileOpen&&<PlayerProfileModal person={profile} competitions={competitions} teams={teams} team={team} viewerProfile={profile} viewerMembership={memberships.find(row=>row.profile_id===profile?.id&&Number(row.team_id)===Number(team?.id))||null} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onSaved} onClose={()=>setOwnProfileOpen(false)}/>}
+    {ownProfileOpen&&<PlayerProfileModal clubSeasons={clubSeasons} person={profile} competitions={competitions} teams={statsTeams} team={team} viewerProfile={profile} viewerMembership={memberships.find(row=>row.profile_id===profile?.id&&Number(row.team_id)===Number(team?.id))||null} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onSaved} onClose={()=>setOwnProfileOpen(false)}/>}
   </section>
 }

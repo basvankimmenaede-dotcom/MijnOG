@@ -1,5 +1,7 @@
 'use client'
 
+import { playerSeasonOptions, playerTeamsForProfile, statYear, seasonTeamOptions, eventYear, attendanceGameYear } from '../lib/seasons.mjs'
+
 import { useState } from 'react'
 import { eventKeyCandidates, eventTeamMatches } from '../lib/events'
 import { formatLongDate, formatShortDate } from '../lib/format'
@@ -9,24 +11,27 @@ import { supabase } from '../lib/supabase'
 import { PlayerGameHistoryModal } from './stats'
 import { Icon, PlayerCoachingModal, PlayerStatDetailModal, ProfileAvatar, SettingsModal } from './ui'
 
-export function PlayerMissedAttendanceModal({ person, team, attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], seasonYear, onClose }) {
-  const inYear=value=>!seasonYear || new Date(value).getFullYear()===Number(seasonYear)
-  const trainingMap=new Map(trainingEvents.filter(ev=>inYear(ev.start)&&(!team||(ev.teamIds?.length?ev.teamIds:[ev.teamId]).map(Number).includes(Number(team.id)))).map(ev=>[String(ev.id),ev]))
+export function PlayerMissedAttendanceModal({ person, team, attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], seasonYear, seasonTeams=[], competitions=[], onClose }) {
+  const contextTeams=team?[team,...seasonTeams]:seasonTeams
+  const inYear=ev=>!seasonYear || eventYear(ev,competitions,contextTeams)===Number(seasonYear)
+  const trainingMap=new Map(trainingEvents.filter(ev=>inYear(ev)&&(!team||(ev.teamIds?.length?ev.teamIds:[ev.teamId]).map(Number).includes(Number(team.id)))).map(ev=>[String(ev.id),ev]))
   const missedTrainings=attendance.filter(row=>row.profile_id===person?.id&&['absent','injured'].includes(row.status)&&trainingMap.has(String(row.event_id))).map(row=>{const ev=trainingMap.get(String(row.event_id));return {key:`training-${row.event_id}`,type:'Training',title:ev?.title||'Training',start:ev?.start,status:row.status,note:row.note}})
-  const games=calendarEvents.filter(ev=>inYear(ev.start)&&(!team||eventTeamMatches(ev,[team]).includes(Number(team.id))))
-  const missedGames=gameAttendance.filter(row=>row.profile_id===person?.id&&['absent','injured'].includes(row.status)&&inYear(row.event_start)).map(row=>{const ev=games.find(item=>eventKeyCandidates(item).includes(row.event_key));if(team&&!ev)return null;return {key:`game-${row.event_key}-${row.event_start}`,type:'Wedstrijd',title:ev?.title||row.event_title||row.opponent||'Wedstrijd',start:ev?.start||row.event_start,status:row.status,note:row.note}}).filter(Boolean)
+  const games=calendarEvents.filter(ev=>inYear(ev)&&(!team||eventTeamMatches(ev,[team]).includes(Number(team.id))))
+  const missedGames=gameAttendance.filter(row=>row.profile_id===person?.id&&['absent','injured'].includes(row.status) ).map(row=>{const actual=calendarEvents.find(item=>eventKeyCandidates(item).includes(row.event_key));if(seasonYear&&attendanceGameYear(row,actual,competitions,contextTeams)!==Number(seasonYear))return null;const ev=games.find(item=>eventKeyCandidates(item).includes(row.event_key));if(team&&!ev)return null;return {key:`game-${row.event_key}-${row.event_start}`,type:'Wedstrijd',title:ev?.title||row.event_title||row.opponent||'Wedstrijd',start:ev?.start||row.event_start,status:row.status,note:row.note}}).filter(Boolean)
   const missed=[...missedTrainings,...missedGames].sort((a,b)=>new Date(b.start)-new Date(a.start))
   return <SettingsModal title="Gemiste activiteiten" onClose={onClose}><div className="player-missed-attendance"><div className="player-game-history-intro"><div><p className="eyebrow orange">AANWEZIGHEID · {seasonYear}</p><h3>{personName(person)}</h3></div><small>{missed.length} gemist</small></div>{missed.length?<div className="player-game-history-list">{missed.map(item=><article key={item.key}><div className="stats-game-history-head"><span>{item.start?formatLongDate(item.start):'Datum onbekend'}</span><strong>{item.title}</strong></div><div className="player-game-history-context"><span>{item.type}</span><span>{item.status==='injured'?'Geblesseerd':'Afwezig'}</span></div>{item.note&&<p className="player-attendance-reason"><strong>Reden:</strong> {item.note}</p>}</article>)}</div>:<div className="stats-empty-state">Geen gemiste activiteiten in {seasonYear}.</div>}</div></SettingsModal>
 }
 
-export function PlayerProfileModal({ person, team, teams = [], competitions = [], viewerProfile, viewerMembership, attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], onChanged, onClose }) {
+export function PlayerProfileModal({ person, team, teams = [], clubSeasons=[], memberships=[], competitions = [], viewerProfile, viewerMembership, attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], onChanged, onClose }) {
   const canSeeAttendance = viewerProfile?.id === person?.id || viewerProfile?.role === 'admin' || viewerMembership?.member_role === 'coach'
   const canManageCards = viewerProfile?.role === 'admin' || viewerMembership?.member_role === 'coach'
   const canEditPlayerDetails = Boolean(team?.id) && (viewerProfile?.role === 'admin' || viewerMembership?.member_role === 'coach')
   const canSeePlayerStats = viewerProfile?.id === person?.id || viewerProfile?.role === 'admin' || viewerMembership?.member_role === 'coach'
   const allPlayerGames=gameStats.filter(row=>row.profile_id===person?.id).sort((a,b)=>new Date(a.game_date)-new Date(b.game_date))
-  const playerYears=[...new Set(allPlayerGames.map(statSeasonYear).filter(Boolean))].sort((a,b)=>b-a)
-  const [profileSeason,setProfileSeason]=useState(()=>String(playerYears[0]||new Date().getFullYear()))
+  const seasonTeams=playerTeamsForProfile(teams,memberships,person?.id,team)
+  const {current,years:playerYears}=playerSeasonOptions({teams:seasonTeams,seasons:clubSeasons,games:allPlayerGames,pitching:pitchingStats,competitions,attendance,gameAttendance,trainingEvents,calendarEvents,personId:person?.id})
+  const [selectedSeason,setProfileSeason]=useState('')
+  const profileSeason=playerYears.some(y=>String(y)===selectedSeason)?selectedSeason:String(current)
   const [profileTeam,setProfileTeam]=useState('total')
   const [profileCompetition,setProfileCompetition]=useState('total')
   const [profileGameHistoryOpen,setProfileGameHistoryOpen]=useState(false)
@@ -34,16 +39,16 @@ export function PlayerProfileModal({ person, team, teams = [], competitions = []
   const [statDetailOpen,setStatDetailOpen]=useState(null)
   const [coachingOpen,setCoachingOpen]=useState(null)
   const profileYear=Number(profileSeason)
-  const playerSeasonGames=allPlayerGames.filter(row=>statSeasonYear(row)===profileYear)
-  const profileTeamOptions=playerTeamOptions(playerSeasonGames,teams)
+  const playerSeasonGames=allPlayerGames.filter(row=>statYear(row,competitions,seasonTeams)===profileYear)
+  const profileTeamOptions=seasonTeamOptions(playerSeasonGames,seasonTeams,profileYear)
   const playerTeamGames=profileTeam==='total'?playerSeasonGames:playerSeasonGames.filter(row=>String(row.team_id)===String(profileTeam))
   const profileCompetitionOptions=playerCompetitionOptions(playerTeamGames,competitions)
   const playerFilteredGames=profileCompetition==='total'?playerTeamGames:playerTeamGames.filter(row=>competitionKeyForStat(row,competitions)===profileCompetition)
   const performance=canSeePlayerStats?battingRates(playerFilteredGames):null
-  const selectedPitching=pitchingStats.filter(row=>row.profile_id===person?.id&&statSeasonYear(row)===profileYear&&(profileTeam==='total'||String(row.team_id)===String(profileTeam))&&(profileCompetition==='total'||competitionKeyForStat(row,competitions)===profileCompetition))
+  const selectedPitching=pitchingStats.filter(row=>row.profile_id===person?.id&&statYear(row,competitions,seasonTeams)===profileYear&&(profileTeam==='total'||String(row.team_id)===String(profileTeam))&&(profileCompetition==='total'||competitionKeyForStat(row,competitions)===profileCompetition))
   const pitching=canSeePlayerStats?pitchingStatsForPlayer(person?.id,null,selectedPitching):null
-  const selectedProfileTeam=profileTeam==='total'?null:teams.find(t=>String(t.id)===String(profileTeam))||null
-  const stats = canSeeAttendance ? attendanceStatsForPerson(person?.id, selectedProfileTeam, attendance, gameAttendance, trainingEvents, calendarEvents, profileYear) : null
+  const selectedProfileTeam=profileTeam==='total'?null:profileTeamOptions.find(t=>String(t.id)===String(profileTeam))||null
+  const stats = canSeeAttendance ? attendanceStatsForPerson(person?.id, selectedProfileTeam, attendance, gameAttendance, trainingEvents, calendarEvents, profileYear,{teams:seasonTeams,competitions}) : null
   const cards = playerCards.filter(card=>card.player_id===person?.id && (!team || card.team_id==null || Number(card.team_id)===Number(team.id)))
   const [cardEditor,setCardEditor]=useState(null)
   const [measurementMetric,setMeasurementMetric]=useState(null)
@@ -109,7 +114,7 @@ export function PlayerProfileModal({ person, team, teams = [], competitions = []
     {statDetailOpen&&<PlayerStatDetailModal metric={statDetailOpen} person={person} rows={playerFilteredGames} onClose={()=>setStatDetailOpen(null)}/>}
     {coachingOpen&&<PlayerCoachingModal mode={coachingOpen} person={person} team={team} viewerProfile={viewerProfile} viewerMembership={viewerMembership} onClose={()=>setCoachingOpen(null)}/>}
     {profileGameHistoryOpen&&<PlayerGameHistoryModal person={person} rows={playerFilteredGames} competitions={competitions} teams={teams} context={`${profileYear} · ${profileTeam==='total'?'Alle teams':profileTeamOptions.find(t=>t.id===profileTeam)?.name||'Team'} · ${profileCompetition==='total'?'Alle competities':profileCompetitionOptions.find(c=>c.key===profileCompetition)?.name||'Competitie'}`} onClose={()=>setProfileGameHistoryOpen(false)}/>}
-    {attendanceHistoryOpen&&<PlayerMissedAttendanceModal person={person} team={selectedProfileTeam} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} seasonYear={profileYear} onClose={()=>setAttendanceHistoryOpen(false)}/>}
+    {attendanceHistoryOpen&&<PlayerMissedAttendanceModal person={person} team={selectedProfileTeam} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} seasonYear={profileYear} seasonTeams={seasonTeams} competitions={competitions} onClose={()=>setAttendanceHistoryOpen(false)}/>}
     {cardEditor&&<PlayerCardEditorModal person={person} team={team} card={cardEditor.id?cardEditor:null} metrics={cardEditor.id?playerCardMetrics.filter(metric=>metric.card_id===cardEditor.id):[]} viewerProfile={viewerProfile} onClose={()=>setCardEditor(null)} onSaved={async()=>{setCardEditor(null);await onChanged?.()}} />}
     {measurementMetric&&<PlayerMeasurementModal metric={measurementMetric} person={person} team={team} viewerProfile={viewerProfile} canManage={canManageCards} history={measurements.filter(row=>Number(row.card_metric_id)===Number(measurementMetric.id)||(measurementMetric.metric_key&&row.metric_type===measurementMetric.metric_key))} onClose={()=>setMeasurementMetric(null)} onSaved={async()=>{await onChanged?.()}} />}
     {detailsEditor&&<PlayerDetailsEditorModal person={person} team={team} onClose={()=>setDetailsEditor(false)} onSaved={async()=>{await onChanged?.();setDetailsEditor(false);onClose()}}/>}

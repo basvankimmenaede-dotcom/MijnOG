@@ -12,7 +12,7 @@ import { ImageCropModal } from './images'
 import { PlayerProfileModal } from './player-profile'
 import { EmptyState, Icon, ProfileAvatar, ScreenHeader, SectionTitle } from './ui'
 
-export function Team({ session, profile, teams, competitions = [], profiles, memberships, gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], onSaved, onMessage }) {
+export function Team({ session, profile, teams, clubSeasons=[], competitions = [], profiles, memberships, gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], onSaved, onMessage }) {
   const [selectedTeam, setSelectedTeam] = useState(null)
   const [directoryTeams, setDirectoryTeams] = useState([])
   const [cropRequest, setCropRequest] = useState(null)
@@ -22,7 +22,7 @@ export function Team({ session, profile, teams, competitions = [], profiles, mem
 
   useEffect(() => {
     Promise.all([
-      supabase.from('teams').select('id,name,sport,season_id,is_active,team_photo_url,seasons(is_active)').eq('is_active',true).order('sport').order('name'),
+      supabase.from('teams').select('id,name,sport,season_id,is_active,team_photo_url,seasons(name,is_active)').eq('is_active',true).order('sport').order('name'),
       supabase.rpc('get_public_team_directory')
     ]).then(([teamResult, directoryResult]) => {
       if (teamResult.error) onMessage(`Teams laden mislukt: ${teamResult.error.message}`)
@@ -126,7 +126,7 @@ export function Team({ session, profile, teams, competitions = [], profiles, mem
     </button>)}</div> : <p className="muted coach-empty-line">Geen andere actieve OG-teams gevonden.</p>}
     {cropRequest && <ImageCropModal file={cropRequest.file} shape={cropRequest.kind==='avatar'?'circle':'wide'} onClose={() => setCropRequest(null)} onSave={async blob => { const request=cropRequest; setCropRequest(null); if(request.kind==='avatar') await uploadMemberAvatar(request.person,blob); else await uploadTeamPhoto(request.team,blob) }} />}
     {selectedTeam && <TeamModal team={selectedTeam} currentProfile={profile} currentMembership={teams.find(t => Number(t.id)===Number(selectedTeam.id))} members={membersForTeam(selectedTeam.id)} busy={busy} onTeamPhoto={(team,file) => setCropRequest({ kind:'team', team, file })} onAvatar={(person,file) => setCropRequest({ kind:'avatar', person, file })} onPerson={person => setPlayerProfile({ person, team:selectedTeam })} onClose={() => setSelectedTeam(null)} />}
-    {playerProfile && <PlayerProfileModal person={playerProfile.person} competitions={competitions} teams={teams} team={playerProfile.team} viewerProfile={profile} viewerMembership={teams.find(t=>Number(t.id)===Number(playerProfile.team.id))} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onSaved} onClose={()=>setPlayerProfile(null)} />}
+    {playerProfile && <PlayerProfileModal clubSeasons={clubSeasons} person={playerProfile.person} competitions={competitions} teams={directoryTeams} team={playerProfile.team} viewerProfile={profile} viewerMembership={teams.find(t=>Number(t.id)===Number(playerProfile.team.id))} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} gameStats={gameStats} measurements={measurements} pitchingStats={pitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={memberships} onChanged={onSaved} onClose={()=>setPlayerProfile(null)} />}
   </section>
 }
 
