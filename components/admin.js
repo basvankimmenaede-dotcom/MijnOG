@@ -5,6 +5,7 @@ import { capitalize, formatSeasonRange, formatTravelMinutes } from '../lib/forma
 import { cleanPosition, cleanPositions, initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { Icon, PersonSearch, ProfileAvatar, SectionTitle, SettingsModal } from './ui'
+import { CompetitionManager } from './competition-manager'
 
 export function AdminPanel({ session, onMessage, onChanged }) {
   const [open, setOpen] = useState(false)
@@ -500,7 +501,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
           <section className="club-admin-modal" role="dialog" aria-modal="true" aria-label="Clubbeheer">
             <header className="sheet-header">
               {view !== 'menu' ? <button className="sheet-icon-button" onClick={() => setView('menu')} aria-label="Terug"><Icon name="back" /></button> : <span className="sheet-icon-spacer" />}
-              <div><p className="eyebrow orange">BEHEERDER</p><h2>{view === 'menu' ? 'Clubbeheer' : view === 'seasons' ? 'Seizoenen' : view === 'teams' ? 'Teams' : view === 'members' ? 'Team toewijzen' : view === 'directory' ? 'Ledenlijst' : view === 'locations' ? 'Locaties' : view === 'staff' ? 'Taken & functies' : view === 'roles' ? 'Rollen & rechten' : 'Lid uitnodigen'}</h2></div>
+              <div><p className="eyebrow orange">BEHEERDER</p><h2>{view === 'menu' ? 'Clubbeheer' : view === 'seasons' ? 'Seizoenen' : view === 'teams' ? 'Teams' : view === 'members' ? 'Team toewijzen' : view === 'directory' ? 'Ledenlijst' : view === 'competitions' ? 'Competities & toernooien' : view === 'locations' ? 'Locaties' : view === 'staff' ? 'Taken & functies' : view === 'roles' ? 'Rollen & rechten' : 'Lid uitnodigen'}</h2></div>
               <button className="sheet-icon-button" onClick={closeAdmin} aria-label="Sluiten"><Icon name="close" /></button>
             </header>
 
@@ -513,10 +514,12 @@ export function AdminPanel({ session, onMessage, onChanged }) {
                     <AdminMenuItem icon="people" title="Rollen & rechten" subtitle="Coaching, teammanager, fysio, mental coach en meer" onClick={() => goTo('roles')} />
                     <AdminMenuItem icon="person" title="Taken & functies" subtitle="Nodig leden uit voor een club- of teamtaak" onClick={() => goTo('staff')} />
                     <AdminMenuItem icon="calendar" title="Seizoenen" subtitle={`${seasons.length} seizoen${seasons.length === 1 ? '' : 'en'} · ${seasons.find(s => s.is_active)?.name || 'geen actief seizoen'}`} onClick={() => goTo('seasons')} />
+                    <AdminMenuItem icon="trophy" title="Competities & toernooien" subtitle="Seizoenen, teams en handmatige competities" onClick={() => goTo('competitions')} />
                     <AdminMenuItem icon="pin" title="Locaties" subtitle="Clubadressen, Maps en reistijd" onClick={() => goTo('locations')} />
                   </div>
                 )}
 
+                {view==='competitions'&&<CompetitionManager teams={teams} session={session} onChanged={onChanged}/>}
                 {view === 'seasons' && (
                   <div className="admin-block">
                     <SectionTitle title="Alle seizoenen" action={showSeasonForm ? 'Sluiten' : '+ Nieuw'} onAction={() => setShowSeasonForm(v => !v)} />
