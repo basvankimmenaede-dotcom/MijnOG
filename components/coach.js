@@ -7,6 +7,7 @@ import { personName, playerSportLine } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { ActivityDetailModal } from './agenda'
 import { LineupWorkspace } from './lineup-workspace'
+import { PlayerPreview } from './player-preview'
 import { TrainingDetailModal } from './attendance'
 import { CoachMessageModal, CoachStatEntryModal, CoachStatsModal, FinalizeAttendanceModal, NominatePlayersModal, PlayerRequestDetailModal, PlayerRequestModal } from './coach-modals'
 import { PlayerProfileModal } from './player-profile'
@@ -14,7 +15,7 @@ import { SwingAnalyzerModal } from './swing'
 import { StaffPlanner, TrainingEditor } from './training'
 import { EmptyState, Icon, ProfileAvatar, ScreenHeader, SectionTitle } from './ui'
 
-export function CoachDashboard({ session, profile, teams, competitions = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], trainingEvents = [], calendarEvents = [], attendance = [], gameAttendance = [], ownGameAttendance = {}, profiles = [], memberships = [], messages = [], playerRequests = [], playerCandidates = [], pushSubscriptions = [], ownAttendance = {}, onAttendance, attendanceBusy = false, clubLocations = [], transportEvents = [], transportResponses = [], onRefresh, onMessage, swingAccess }) {
+export function CoachDashboard({ session, profile, teams, competitions = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], trainingEvents = [], calendarEvents = [], attendance = [], gameAttendance = [], ownGameAttendance = {}, profiles = [], memberships = [], messages = [], playerRequests = [], playerCandidates = [], pushSubscriptions = [], ownAttendance = {}, onAttendance, attendanceBusy = false, clubLocations = [], transportEvents = [], transportResponses = [], onRefresh, onRefreshAttendance, onMessage, swingAccess }) {
   const ownCoachTeams = teams.filter(team => team.member_role === 'coach' || profile?.role === 'admin')
   const [selectedTeamId, setSelectedTeamId] = useState(String(ownCoachTeams[0]?.id || ''))
   const [trainingEditorOpen, setTrainingEditorOpen] = useState(false)
@@ -32,6 +33,8 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
   const [statEntryOpen, setStatEntryOpen] = useState(null)
   const [swingAnalyzerOpen, setSwingAnalyzerOpen] = useState(false)
   const [lineupOpen,setLineupOpen]=useState(false)
+  const [playerPreviewOpen,setPlayerPreviewOpen]=useState(false)
+  useEffect(()=>{if(detailEvent)void onRefreshAttendance?.()},[detailEvent?.id,detailEvent?.uid])
 
   useEffect(() => {
     supabase.from('teams').select('id,name,sport,is_active,season_id,foys_match_text,seasons(is_active)').eq('is_active', true).then(({data}) => {
@@ -109,6 +112,7 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
       <button onClick={()=>setStaffPlannerOpen(true)}><span><Icon name="person"/></span><strong>Vrijwilligers plannen</strong><small>Trainer, scoorder of begeleiding</small></button>
       <button onClick={()=>setCoachStatsOpen(true)}><span><Icon name="stats"/></span><strong>Team stats</strong><small>Team & persoonlijke cijfers</small></button>
       <button type="button" onClick={()=>setLineupOpen(true)}><span><Icon name="clipboard"/></span><strong>Line-ups</strong><small>Opstellingen maken & vergelijken</small></button>
+      {profile?.role==='admin'&&<button type="button" onClick={()=>setPlayerPreviewOpen(true)}><span><Icon name="person"/></span><strong>Bekijken als speelster</strong><small>Controleer agenda en aanwezigheid</small></button>}
       {profile?.role === 'admin' && <button type="button" onClick={()=>window.location.assign('/boxscore')}><span><Icon name="clipboard"/></span><strong>Scouting</strong><small>Tegenstanders, wedstrijdvoorbereiding & scoutingkaarten</small></button>}
       {(profile?.role === 'admin' || swingAccess === 'coach' || swingAccess === 'admin') && <button className="swing-launch" onClick={()=>setSwingAnalyzerOpen(true)}><span><Icon name="swing"/></span><strong>Swing Analyzer</strong><small>Video, coachanalyse & drills</small></button>}
     </div>
@@ -117,8 +121,8 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
     <div className="coach-history-group-head"><strong>Komende activiteiten</strong><small>{upcoming.length} gepland</small></div>
     <div className="coach-session-list">{upcoming.length ? upcoming.map(ev=>{
       const rows=ev.type==='training'?attendance.filter(a=>String(a.event_id)===String(ev.id)):gameAttendance.filter(a=>eventKeyCandidates(ev).includes(a.event_key))
-      const yes=rows.filter(r=>r.status==='present'||r.status==='late').length, late=rows.filter(r=>r.status==='late').length, maybe=rows.filter(r=>r.status==='maybe').length
-      return <button type="button" className="coach-session-card" key={ev.uid||`${ev.type}-${ev.id}`} onClick={()=>setDetailEvent(ev)}><div><span className="coach-session-type">{eventTypeLabel(ev)}</span><strong>{ev.title}</strong><small>{formatShortDate(ev.start)} · {formatTimeRange(ev.start,ev.end)}</small></div><div className="coach-session-count"><strong>{yes}</strong><span>aanwezig</span>{late>0&&<small>{late} te laat</small>}{maybe>0&&<small>{maybe} misschien</small>}<Icon name="chevron"/></div></button>
+      const yes=rows.filter(r=>r.status==='present'||r.status==='late').length, late=rows.filter(r=>r.status==='late').length, maybe=rows.filter(r=>r.status==='maybe').length, absent=rows.filter(r=>r.status==='absent'||r.status==='injured').length
+      return <button type="button" className="coach-session-card" key={ev.uid||`${ev.type}-${ev.id}`} onClick={()=>setDetailEvent(ev)}><div><span className="coach-session-type">{eventTypeLabel(ev)}</span><strong>{ev.title}</strong><small>{formatShortDate(ev.start)} · {formatTimeRange(ev.start,ev.end)}</small></div><div className="coach-session-count"><strong>{yes}</strong><span>aanwezig</span>{absent>0&&<small>{absent} afwezig</small>}{late>0&&<small>{late} te laat</small>}{maybe>0&&<small>{maybe} misschien</small>}<Icon name="chevron"/></div></button>
     }) : <p className="muted coach-empty-line">Geen komende activiteiten voor dit team.</p>}</div>
 
     <div className="coach-history-group-head history"><strong>Historie</strong><small>{past.length} afgelopen</small></div>
@@ -141,7 +145,8 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
     <div className="coach-push-list">{teamPlayers.map(person=><article key={person.id}><span><ProfileAvatar person={person} size="small"/><strong>{person.first_name||personName(person)}</strong></span><small>{pushEnabledIds.has(person.id)?'Meldingen actief':'Nog niet ingeschakeld'}</small></article>)}</div>
 
     {lineupOpen && selectedTeam && <LineupWorkspace key={selectedTeam.id} team={selectedTeam} profiles={profiles} memberships={memberships} gameStats={gameStats} games={teamGames} gameAttendance={gameAttendance} profile={profile} session={session} onClose={()=>setLineupOpen(false)}/>}
-    {trainingEditorOpen && <TrainingEditor profile={profile} teams={coachTeams} competitions={competitions} profiles={profiles} memberships={memberships} event={editingCoachEvent} onClose={()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null)}} onSaved={async()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null);await onRefresh()}} />}
+    {playerPreviewOpen&&profile?.role==='admin'&&<PlayerPreview profile={profile} profiles={profiles} memberships={memberships} teams={allTeams} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} gameStats={gameStats} messages={messages} transportEvents={transportEvents} transportResponses={transportResponses} initialTeamId={selectedTeam?.id} onClose={()=>setPlayerPreviewOpen(false)}/>}
+    {trainingEditorOpen && <TrainingEditor defaultTeamId={selectedTeam?.id} onCompetitionsChanged={onRefresh} profile={profile} teams={coachTeams} competitions={competitions} profiles={profiles} memberships={memberships} event={editingCoachEvent} onClose={()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null)}} onSaved={async()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null);await onRefresh()}} />}
     {messageOpen && <CoachMessageModal session={session} team={selectedTeam} messages={messages.filter(message=>Number(message.team_id)===Number(selectedTeam?.id))} onClose={()=>setMessageOpen(false)} onChanged={onRefresh} onMessage={onMessage} />}
     {requestOpen && <PlayerRequestModal session={session} team={selectedTeam} teams={coachTeams} profiles={profiles} memberships={memberships} calendarEvents={calendarEvents} trainingEvents={trainingEvents} onClose={()=>setRequestOpen(false)} onSaved={async()=>{setRequestOpen(false);await onRefresh()}} onMessage={onMessage} />}
     {staffPlannerOpen && <StaffPlanner session={session} events={teamTrainingEvents} onClose={()=>setStaffPlannerOpen(false)} onChanged={onRefresh} />}
