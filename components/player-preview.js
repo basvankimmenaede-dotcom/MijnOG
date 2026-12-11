@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AgendaEventCard } from './agenda'
 import { Dashboard } from './dashboard'
 import { Icon, ProfileAvatar, SettingsModal } from './ui'
@@ -34,6 +34,7 @@ export function PlayerPreview({profile,profiles=[],memberships=[],teams=[],train
     Promise.all([supabase.from('attendance').select('event_id,profile_id,status,updated_at').eq('profile_id',id),supabase.from('game_attendance').select('event_key,profile_id,status,updated_at').eq('profile_id',id)]).then(([a,g])=>{if(!live)return;if(a.error||g.error)throw a.error||g.error;setFresh({id,attendance:a.data||[],gameAttendance:g.data||[]})}).catch(e=>{if(live)setError(e.message||'Aanwezigheid ophalen mislukt')}).finally(()=>{if(live)setLoading(false)})
     return()=>{live=false}
   },[id,profile?.role])
+  useEffect(()=>{if(detail)document.getElementById('player-preview-detail')?.scrollIntoView({block:'nearest',behavior:'smooth'})},[detail])
   if(profile?.role!=='admin')return null
   return <SettingsModal title="Bekijken als speelster" onClose={onClose}>
     <div className="player-preview-shell">
@@ -49,7 +50,7 @@ export function PlayerPreview({profile,profiles=[],memberships=[],teams=[],train
         {tab==='Agenda'&&<><div className="agenda-time-tabs"><button type="button" className={timeFilter==='upcoming'?'active':''} onClick={()=>setTimeFilter('upcoming')}>Komend</button><button type="button" className={timeFilter==='past'?'active':''} onClick={()=>setTimeFilter('past')}>Gespeeld</button></div><div className="agenda-card-list">{visibleEvents.map(e=><AgendaEventCard key={e.uid||e.id} event={e} current={personalStatus(e)} onDetails={()=>setDetail(e)} attendance={[]} transportEvent={findTransportEvent(e,transportEvents)} transportResponses={transportResponses} played={timeFilter==='past'}/>)}</div>{!visibleEvents.length&&<p className="muted">Geen activiteiten.</p>}</>}
         {tab==='Stats'&&<div className="activity-block"><label>Seizoen<select value={year} onChange={e=>setYear(e.target.value)}>{['2027','2026','2025','2024'].map(y=><option key={y}>{y}</option>)}</select></label><p className="muted">Persoonlijke slagstatistieken uit de clubregistratie.</p><div className="player-preview-stats">{[['AVG',statRate(batting.avg)],['OBP',statRate(batting.obp)],['SLG',statRate(batting.slg)],['SB',stats.length&&!batting.hasPartial?batting.sb:'—']].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>{!stats.length&&<p className="muted">Geen statistieken voor dit seizoen.</p>}</div>}
         {tab==='Team'&&<div className="activity-block">{playerTeams.map(t=><div key={t.id} className="player-preview-team"><strong>{t.name}</strong><small>{memberships.filter(m=>String(m.team_id)===String(t.id)&&m.member_role==='player').length} spelers</small></div>)}</div>}
-        {detail&&<section className="player-preview-detail" role="dialog" aria-label="Activiteit bekijken"><div className="activity-block-head"><h3>{detail.title}</h3><button type="button" className="sheet-icon-button" onClick={()=>setDetail(null)} aria-label="Details sluiten"><Icon name="close"/></button></div><p>{eventTypeLabel(detail)} · {formatLongDate(detail.start)}</p><p>{formatTimeRange(detail.start,detail.end)}{detail.meetAt?' · Verzamelen '+formatClock(detail.meetAt):''}</p>{detail.location&&<p>{detail.location}</p>}{detail.description&&<p>{detail.description}</p>}<strong className={'preview-status '+(personalStatus(detail)?.status||'')}>{attendanceStatusLabel(personalStatus(detail)?.status)}</strong><small>Deelname aanpassen is uitgeschakeld in deze kijkmodus.</small></section>}
+        {detail&&<section id="player-preview-detail" className="player-preview-detail" role="dialog" aria-label="Activiteit bekijken"><div className="activity-block-head"><h3>{detail.title}</h3><button type="button" className="sheet-icon-button" onClick={()=>setDetail(null)} aria-label="Details sluiten"><Icon name="close"/></button></div><p>{eventTypeLabel(detail)} · {formatLongDate(detail.start)}</p><p>{formatTimeRange(detail.start,detail.end)}{detail.meetAt?' · Verzamelen '+formatClock(detail.meetAt):''}</p>{detail.location&&<p>{detail.location}</p>}{detail.description&&<p>{detail.description}</p>}<strong className={'preview-status '+(personalStatus(detail)?.status||'')}>{attendanceStatusLabel(personalStatus(detail)?.status)}</strong><small>Deelname aanpassen is uitgeschakeld in deze kijkmodus.</small></section>}
       </>}
     </div>
   </SettingsModal>
