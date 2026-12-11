@@ -1,5 +1,7 @@
 'use client'
 
+import { useSessionPreference } from './use-session-preference'
+
 import { useState } from 'react'
 import { cleanPosition, personName } from '../lib/people'
 import { attendanceStatsForPerson, battingRates, competitionKeyForStat, competitionNameForStat, playerCompetitionOptions, playerTeamOptions, statPercent, statRate, statSeasonYear, statTeamName } from '../lib/stats'
@@ -43,7 +45,9 @@ export function Stats({ profile, teams = [], competitions = [], attendance = [],
     ...gameAttendance.filter(r=>r.profile_id===profile?.id).map(r=>new Date(r.event_start).getFullYear()).filter(Number.isFinite),
     ...trainingEvents.map(e=>new Date(e.start).getFullYear()).filter(Number.isFinite)
   ])].sort((a,b)=>b-a)
-  const [seasonYear,setSeasonYear]=useState(()=>String(gameYears[0]||yearOptions[0]||new Date().getFullYear()))
+  const defaultYear=String(gameYears[0]||yearOptions[0]||new Date().getFullYear())
+  const [storedYear,setSeasonYear]=useSessionPreference(profile?.id,'stats-season',defaultYear)
+  const seasonYear=yearOptions.some(y=>String(y)===String(storedYear))?String(storedYear):defaultYear
   const [teamFilter,setTeamFilter]=useState('total')
   const [competitionFilter,setCompetitionFilter]=useState('total')
   const [gameHistoryOpen,setGameHistoryOpen]=useState(false)

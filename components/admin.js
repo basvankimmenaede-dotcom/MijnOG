@@ -1,5 +1,7 @@
 'use client'
 
+import { DialogFocus } from './dialog-focus'
+
 import { useEffect, useState } from 'react'
 import { capitalize, formatSeasonRange, formatTravelMinutes } from '../lib/format'
 import { cleanPosition, cleanPositions, initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel } from '../lib/people'
@@ -95,6 +97,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
   }
 
   function closeAdmin() {
+    if(busy)return
     setOpen(false)
     setView('menu')
     setShowSeasonForm(false)
@@ -498,15 +501,15 @@ export function AdminPanel({ session, onMessage, onChanged }) {
 
       {open && (
         <div className="admin-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) closeAdmin() }}>
-          <section className="club-admin-modal" role="dialog" aria-modal="true" aria-label="Clubbeheer">
+          <section className="club-admin-modal" role="dialog" aria-modal="true" aria-label="Clubbeheer"><DialogFocus onClose={closeAdmin}/>
             <header className="sheet-header">
               {view !== 'menu' ? <button className="sheet-icon-button" onClick={() => setView('menu')} aria-label="Terug"><Icon name="back" /></button> : <span className="sheet-icon-spacer" />}
               <div><p className="eyebrow orange">BEHEERDER</p><h2>{view === 'menu' ? 'Clubbeheer' : view === 'seasons' ? 'Seizoenen' : view === 'teams' ? 'Teams' : view === 'members' ? 'Team toewijzen' : view === 'directory' ? 'Ledenlijst' : view === 'competitions' ? 'Competities & toernooien' : view === 'locations' ? 'Locaties' : view === 'staff' ? 'Taken & functies' : view === 'roles' ? 'Rollen & rechten' : 'Lid uitnodigen'}</h2></div>
-              <button className="sheet-icon-button" onClick={closeAdmin} aria-label="Sluiten"><Icon name="close" /></button>
+              <button className="sheet-icon-button" onClick={closeAdmin} disabled={busy} aria-label="Sluiten"><Icon name="close" /></button>
             </header>
 
             {loading ? <div className="subtle-loading">Beheer laden…</div> : (
-              <div className="sheet-body">
+              <div className="og-admin-layout"><nav className="og-admin-nav" aria-label="Clubbeheer onderdelen">{[['menu','Overzicht','home'],['directory','Ledenlijst','person'],['teams','Teams','team'],['seasons','Seizoenen','calendar'],['competitions','Competities','trophy'],['locations','Locaties','pin'],['staff','Taken & functies','person'],['roles','Rollen & rechten','people']].map(([key,label,icon])=><button type="button" key={key} aria-current={view===key?'page':undefined} disabled={busy} onClick={()=>goTo(key)}><Icon name={icon}/>{label}</button>)}</nav><div className="sheet-body">
                 {view === 'menu' && (
                   <div className="admin-menu-list">
                     <AdminMenuItem icon="person" title="Ledenlijst" subtitle="Iedereen één keer aanmaken en beheren" onClick={() => goTo('directory')} />
@@ -682,7 +685,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
                     </>}
                   </div>
                 )}
-              </div>
+              </div></div>
             )}
           </section>
         </div>

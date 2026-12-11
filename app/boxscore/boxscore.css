@@ -165,3 +165,14 @@ html:has(.bs-shell) { scrollbar-gutter: stable; }
 .bs-contact-cell > span,.bs-contact-cell > strong { font-weight:650; }
 .bs-contact-cell > small { font-size:11px; font-weight:650; color:var(--og-orange-dark,#b44b12); line-height:1.35; }
 .bs-contact-cell > small > span { font-size:10px; font-weight:500; color:var(--muted); }
+
+/* Numeric columns have a consistent alignment; chart geometry is unchanged. */
+.bs-table .bs-number{text-align:right;font-variant-numeric:tabular-nums}
+.bs-table th.bs-number .bs-sort{justify-content:flex-end;text-align:right}
+.bs-table-wrap{border-radius:var(--radius-card)}
+.bs-panel,.bs-chart-card{box-shadow:var(--shadow);border-radius:var(--radius-card)}
+.bs-shell .bs-nav{border-radius:var(--radius-card);gap:4px}
+.bs-shell .bs-nav button{border-radius:var(--radius-control)}
+.bs-shell .bs-kpi{border-radius:var(--radius-control)}
+.bs-maps.bs-side-by-side{align-items:stretch}
+.bs-maps.bs-side-by-side .bs-map-section{min-width:0;align-content:start}

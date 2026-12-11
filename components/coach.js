@@ -1,5 +1,7 @@
 'use client'
 
+import { useSessionPreference } from './use-session-preference'
+
 import { ActivityRow } from './activity-row'
 
 import { useEffect, useState } from 'react'
@@ -19,7 +21,7 @@ import { EmptyState, Icon, ProfileAvatar, ScreenHeader, SectionTitle } from './u
 
 export function CoachDashboard({ session, profile, teams, competitions = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], trainingEvents = [], calendarEvents = [], attendance = [], gameAttendance = [], ownGameAttendance = {}, profiles = [], memberships = [], messages = [], playerRequests = [], playerCandidates = [], pushSubscriptions = [], ownAttendance = {}, onAttendance, attendanceBusy = false, clubLocations = [], transportEvents = [], transportResponses = [], onRefresh, onRefreshAttendance, onRefreshCompetitions, onMessage, swingAccess }) {
   const ownCoachTeams = teams.filter(team => team.member_role === 'coach' || profile?.role === 'admin')
-  const [selectedTeamId, setSelectedTeamId] = useState(String(ownCoachTeams[0]?.id || ''))
+  const [selectedTeamId,setSelectedTeamId]=useSessionPreference(session?.user?.id,'coach-team',()=>String(ownCoachTeams[0]?.id||''))
   const [trainingEditorOpen, setTrainingEditorOpen] = useState(false)
   const [editingCoachEvent, setEditingCoachEvent] = useState(null)
   const [messageOpen, setMessageOpen] = useState(false)

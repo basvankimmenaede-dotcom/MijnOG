@@ -22,3 +22,12 @@ Scope: responsive shell, shared design tokens and controls, activity rows, Home,
 - Swing Analyzer: select player, camera/upload, result and PDF without change to calculation.
 ## Known follow-up
 Complex feature dialogs and print exports still use legacy structure. They need a dedicated pass and authenticated browser regression testing before a production release.
+
+## Second pass
+- Player profile tabs, compact lineup editor with a desktop field/order workspace, persistent save actions, draft without linked game.
+- Settings dialog focus, additional activity/team/admin/analysis dialog focus support, keyboard labels and zoom.
+- Close guards for activity creation, lineups, and attendance; other complex editors still need explicit dirty-state migration.
+- Session-scoped coach team, agenda filters and Stats season selection.
+- Desktop club administration navigation; existing role gates remain in place.
+- Numeric scouting leaderboard alignment; maps and print algorithms preserved.
+- All existing Node tests plus UI regression checks run before next build.

@@ -48,34 +48,38 @@ export function PlayerProfileModal({ person, team, teams = [], competitions = []
   const [cardEditor,setCardEditor]=useState(null)
   const [measurementMetric,setMeasurementMetric]=useState(null)
   const [detailsEditor,setDetailsEditor]=useState(false)
+  const [profileView,setProfileView]=useState('overview')
+  const profileTabs=[['overview','Overzicht'],...(canSeePlayerStats?[['stats','Statistieken']]:[]),['development','Metingen'],...(canSeeAttendance?[['attendance','Aanwezigheid']]:[]),...(canSeePlayerStats?[['coaching','Coaching']]:[])]
   const secondary=(person?.secondary_positions||[]).filter(Boolean)
   const isPitcher=[person?.primary_position,...secondary].some(position=>/(^|[^A-Z])P([^A-Z]|$)/.test(String(position||'').toUpperCase()))
   const throwsLabel=person?.throws_hand==='L'?'Links':person?.throws_hand==='R'?'Rechts':'Niet ingevuld'
   const batsLabel=person?.bats_side==='S'?'Switch':person?.bats_side==='L'?'Links':person?.bats_side==='R'?'Rechts':'Niet ingevuld'
-  return <SettingsModal title="Spelersprofiel" onClose={onClose}>
+  return <SettingsModal title="Spelersprofiel" onClose={onClose} wide>
     <div className="player-profile-modal">
       <div className="player-profile-hero player-profile-hero-v2">
         <div className="player-profile-avatar-wrap"><ProfileAvatar person={person} size="profile"/>{person?.jersey_number&&<span className="player-profile-number">#{person.jersey_number}</span>}</div>
         <div className="player-profile-identity"><p className="eyebrow orange">{team?.name || 'MIJN OG'}</p><h2>{personName(person)}</h2><p className="player-profile-position">{cleanPosition(person?.primary_position) || 'Positie niet ingevuld'}{secondary.length ? ` · ${cleanPositions(secondary).join(' / ')}` : ''}</p>{person?.is_placeholder&&<p className="player-profile-subline">Nog geen Mijn OG-account</p>}</div>
       </div>
-      <div className="player-profile-data">
+      <nav className="og-tabs og-profile-tabs" aria-label="Spelersprofiel onderdelen">{profileTabs.map(([key,label])=><button type="button" key={key} aria-pressed={profileView===key} onClick={()=>setProfileView(key)}>{label}</button>)}</nav>
+      {profileView==='overview'&&<><div className="player-profile-data">
         <div><span>Primaire positie</span><strong>{cleanPosition(person?.primary_position) || 'Niet ingevuld'}</strong></div>
         <div><span>Secundair</span><strong>{secondary.length ? cleanPositions(secondary).join(', ') : 'Niet ingevuld'}</strong></div>
         <div><span>Gooit</span><strong>{throwsLabel}</strong></div>
         <div><span>Slaat</span><strong>{batsLabel}</strong></div>
       </div>
-      {canEditPlayerDetails&&<button type="button" className="secondary orange-outline player-details-edit" onClick={()=>setDetailsEditor(true)}><Icon name="edit"/> Spelersgegevens aanpassen</button>}
-      <section className="player-custom-cards">
-        <div className="player-cards-heading"><div><p className="eyebrow orange">PERSOONLIJKE STATS</p><h3>Stats & ontwikkeling</h3></div></div>
-        {canSeePlayerStats&&<div className="player-stats-context-filters"><label>Seizoen<select value={profileSeason} onChange={e=>{setProfileSeason(e.target.value);setProfileTeam('total');setProfileCompetition('total')}}>{playerYears.length?playerYears.map(y=><option key={y} value={y}>{y}</option>):<option value={profileYear}>{profileYear}</option>}</select></label><label>Team<select value={profileTeam} onChange={e=>{setProfileTeam(e.target.value);setProfileCompetition('total')}}><option value="total">Alle teams</option>{profileTeamOptions.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label>Competitie<select value={profileCompetition} onChange={e=>setProfileCompetition(e.target.value)}><option value="total">Totaal</option>{profileCompetitionOptions.map(c=><option key={c.key} value={c.key}>{c.name}</option>)}</select></label></div>}
-        {canSeePlayerStats&&<button type="button" className="player-measurement-card player-game-stats-card player-game-stats-open" onClick={()=>setProfileGameHistoryOpen(true)}>
-          <div className="player-measurement-card-head"><span className="player-measurement-card-icon"><Icon name="stats"/></span><div><strong>Wedstrijdstats</strong><small>{profileYear} · {profileTeam==='total'?'Alle teams / invalbeurten':profileTeamOptions.find(t=>t.id===profileTeam)?.name||'Team'} · {profileCompetition==='total'?'Totaal':profileCompetitionOptions.find(c=>c.key===profileCompetition)?.name||'Competitie'}</small></div><Icon name="chevron"/></div>
+      {canEditPlayerDetails&&<button type="button" className="secondary orange-outline player-details-edit" onClick={()=>setDetailsEditor(true)}><Icon name="edit"/> Spelersgegevens aanpassen</button>}</>}
+      {(profileView==='stats'||profileView==='attendance')&&canSeePlayerStats&&<div className="og-section">
+        <div className="player-stats-context-filters"><label>Seizoen<select value={profileSeason} onChange={e=>{setProfileSeason(e.target.value);setProfileTeam('total');setProfileCompetition('total')}}>{playerYears.length?playerYears.map(y=><option key={y} value={y}>{y}</option>):<option value={profileYear}>{profileYear}</option>}</select></label><label>Team<select value={profileTeam} onChange={e=>{setProfileTeam(e.target.value);setProfileCompetition('total')}}><option value="total">Alle teams</option>{profileTeamOptions.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label>Competitie<select value={profileCompetition} onChange={e=>setProfileCompetition(e.target.value)}><option value="total">Totaal</option>{profileCompetitionOptions.map(c=><option key={c.key} value={c.key}>{c.name}</option>)}</select></label></div></div>}
+      {profileView==='stats'&&canSeePlayerStats&&<section className="player-custom-cards"><article className="player-measurement-card player-game-stats-card"><button type="button" className="og-profile-card-link" onClick={()=>setProfileGameHistoryOpen(true)}>
+          <div className="player-measurement-card-head"><span className="player-measurement-card-icon"><Icon name="stats"/></span><div><strong>Wedstrijdstats</strong><small>{profileYear} · {profileTeam==='total'?'Alle teams / invalbeurten':profileTeamOptions.find(t=>t.id===profileTeam)?.name||'Team'} · {profileCompetition==='total'?'Totaal':profileCompetitionOptions.find(c=>c.key===profileCompetition)?.name||'Competitie'}</small></div><Icon name="chevron"/></div></button>
           <div className="player-profile-stats-grid player-profile-stat-buttons">{[['AVG',statRate(performance.avg)],['OB%',statPercent(performance.obp)],['AB',performance.ab||0],['Hits',performance.h||0],['BB',performance.bb||0],['RBI',performance.rbi==null?'—':performance.rbi],['SB',performance.sb==null?'—':performance.sb]].map(([label,value])=><button type="button" key={label} onClick={e=>{e.stopPropagation();setStatDetailOpen(label)}}><span>{label}</span><strong>{value}</strong><small>Bekijk</small></button>)}</div>
-        </button>}
+        </article>
         {canSeePlayerStats&&(isPitcher||pitching.hasData)&&<article className="player-measurement-card player-game-stats-card">
           <div className="player-measurement-card-head"><span className="player-measurement-card-icon"><Icon name="target"/></span><div><strong>Pitchingstats</strong><small>{profileYear} · {profileCompetition==='total'?'Totaal':profileCompetitionOptions.find(c=>c.key===profileCompetition)?.name||'Competitie'}</small></div></div>
           <div className="player-profile-stats-grid">{[['IP',pitching.ip],['ERA',pitching.era],['WHIP',pitching.whip],['K',pitching.k],['BB',pitching.bb],['Strike %',pitching.strikePct],['FPS %',pitching.fpsPct]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
         </article>}
+      </section>}
+      {profileView==='development'&&<section className="player-custom-cards"><div className="player-cards-heading"><h3>Metingen & ontwikkeling</h3></div>
         {cards.map(card=>{
           const metrics=playerCardMetrics.filter(metric=>metric.card_id===card.id)
           return <article className="player-measurement-card" key={card.id}>
@@ -89,9 +93,9 @@ export function PlayerProfileModal({ person, team, teams = [], competitions = []
           </article>
         })}
         {!cards.length&&<div className="player-cards-empty"><Icon name="stats"/><strong>Nog geen aanvullende metingen</strong><p>Nieuwe metingen worden door de coach vanuit Team stats toegevoegd.</p></div>}
-      </section>
-      {canSeePlayerStats&&<section className="player-coaching-launchers"><div className="player-cards-heading"><div><p className="eyebrow orange">COACHING & ONTWIKKELING</p><h3>Mijn ontwikkeling</h3></div></div><div className="player-coaching-button-grid"><button type="button" onClick={()=>setCoachingOpen('strengths')}><Icon name="star"/><span><strong>Sterke punten</strong><small>Wat gaat goed</small></span><Icon name="chevron"/></button><button type="button" onClick={()=>setCoachingOpen('development')}><Icon name="target"/><span><strong>Ontwikkelpunten</strong><small>Maximaal 3 actief</small></span><Icon name="chevron"/></button><button type="button" onClick={()=>setCoachingOpen('mental')}><Icon name="heart"/><span><strong>Mental coaching</strong><small>Focus & mentale doelen</small></span><Icon name="chevron"/></button><button type="button" onClick={()=>setCoachingOpen('progress')}><Icon name="stats"/><span><strong>Mijn ontwikkeling</strong><small>Behaalde doelen</small></span><Icon name="chevron"/></button></div></section>}
-      {canSeeAttendance && <section className="player-attendance-card player-attendance-open" role="button" tabIndex="0" onClick={()=>setAttendanceHistoryOpen(true)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')setAttendanceHistoryOpen(true)}}>
+      </section>}
+      {profileView==='coaching'&&canSeePlayerStats&&<section className="player-coaching-launchers"><div className="player-cards-heading"><div><p className="eyebrow orange">COACHING & ONTWIKKELING</p><h3>Mijn ontwikkeling</h3></div></div><div className="player-coaching-button-grid"><button type="button" onClick={()=>setCoachingOpen('strengths')}><Icon name="star"/><span><strong>Sterke punten</strong><small>Wat gaat goed</small></span><Icon name="chevron"/></button><button type="button" onClick={()=>setCoachingOpen('development')}><Icon name="target"/><span><strong>Ontwikkelpunten</strong><small>Maximaal 3 actief</small></span><Icon name="chevron"/></button><button type="button" onClick={()=>setCoachingOpen('mental')}><Icon name="heart"/><span><strong>Mental coaching</strong><small>Focus & mentale doelen</small></span><Icon name="chevron"/></button><button type="button" onClick={()=>setCoachingOpen('progress')}><Icon name="stats"/><span><strong>Mijn ontwikkeling</strong><small>Behaalde doelen</small></span><Icon name="chevron"/></button></div></section>}
+      {profileView==='attendance'&&canSeeAttendance && <section className="player-attendance-card player-attendance-open" role="button" tabIndex="0" onClick={()=>setAttendanceHistoryOpen(true)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')setAttendanceHistoryOpen(true)}}>
         <div className="player-attendance-heading"><div><p className="eyebrow orange">AANWEZIGHEID · {profileYear}</p><h3>{stats.percentage == null ? 'Nog geen percentage' : `${stats.percentage}%`}</h3></div><span className="player-attendance-open-meta">{stats.total} geregistreerde sessie{stats.total===1?'':'s'} <Icon name="chevron"/></span></div>
         {stats.total ? <><div className="attendance-progress"><span style={{width:`${stats.percentage}%`}} /></div><div className="player-attendance-grid">
           <div><strong>{stats.present}</strong><span>Aanwezig</span></div>

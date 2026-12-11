@@ -1,5 +1,7 @@
 'use client'
 
+import { DialogFocus } from './dialog-focus'
+
 import { useEffect, useState } from 'react'
 import { sortOgTeams } from '../lib/events'
 import { capitalize } from '../lib/format'
@@ -145,7 +147,7 @@ export function TeamModal({ team, currentProfile, currentMembership, members, bu
   const staff = members.filter(row => row.member_role === 'staff').sort((a,b)=>personName(a.person).localeCompare(personName(b.person),'nl'))
   const canEditTeamPhoto = currentProfile?.role === 'admin' || currentMembership?.member_role === 'coach'
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target===e.currentTarget) onClose() }}>
-    <section className="team-modal" role="dialog" aria-modal="true" aria-label={team.name}>
+    <section className="team-modal" role="dialog" aria-modal="true" aria-label={team.name}><DialogFocus onClose={onClose}/>
       <header className="team-modal-hero">
         {team.team_photo_url ? <img src={team.team_photo_url} alt={`Teamfoto ${team.name}`} /> : <div className="team-photo-placeholder"><Icon name="team" /><span>Nog geen teamfoto</span></div>}
         <button className="sheet-icon-button team-close" onClick={onClose}><Icon name="close" /></button>

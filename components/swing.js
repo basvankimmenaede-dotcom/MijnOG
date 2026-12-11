@@ -1,5 +1,7 @@
 'use client'
 
+import { DialogFocus } from './dialog-focus'
+
 import { useEffect, useRef, useState } from 'react'
 import { personName, playerSportLine } from '../lib/people'
 import { supabase } from '../lib/supabase'
@@ -240,8 +242,8 @@ export function SwingAnalyzerModal({ session, profile, accessLevel, team, player
   const allCoachIds=[...new Set(memberships.filter(m=>m.member_role==='coach').map(m=>m.profile_id))]
   const coaches=allCoachIds.map(id=>profiles.find(p=>p.id===id)).filter(Boolean)
 
-  return <div className="swing-layer"><section className="swing-shell" role="dialog" aria-modal="true" aria-label="Swing Analyzer">
-    <header className="swing-topbar"><button className="swing-icon-btn" onClick={()=>view==='home'?onClose():setView('home')}><Icon name={view==='home'?'close':'back'}/></button><div><p className="eyebrow orange">MIJN OG</p><h2>Swing Analyzer <span>V1.3</span></h2></div>{isAnalyzerAdmin?<button className={`swing-admin-btn ${view==='access'?'active':''}`} onClick={()=>setView('access')}><Icon name="lock"/></button>:<span className="swing-icon-spacer"/>}</header>
+  return <div className="swing-layer"><section className="swing-shell" role="dialog" aria-modal="true" aria-label="Swing Analyzer"><DialogFocus onClose={()=>{if(!analysisBusy&&!bulkBusy&&!permissionBusy&&!qualityBusy){if(view==='home')onClose();else setView('home')}}} closeOnEscape={!analysisBusy&&!bulkBusy&&!permissionBusy&&!qualityBusy}/>
+    <header className="swing-topbar"><button className="swing-icon-btn" disabled={analysisBusy||bulkBusy||permissionBusy||qualityBusy} aria-label={view==='home'?'Sluiten':'Terug'} onClick={()=>view==='home'?onClose():setView('home')}><Icon name={view==='home'?'close':'back'}/></button><div><p className="eyebrow orange">MIJN OG</p><h2>Swing Analyzer <span>V1.3</span></h2></div>{isAnalyzerAdmin?<button className={`swing-admin-btn ${view==='access'?'active':''}`} onClick={()=>setView('access')}><Icon name="lock"/></button>:<span className="swing-icon-spacer"/>}</header>
     <div className="swing-body">
       <div className="swing-advisory"><Icon name="info"/><span><strong>Coachhulpmiddel</strong> De analyse ondersteunt jouw observatie en is niet leidend. Beoordeel altijd zelf de volledige swing en context.</span></div>
       {error && <div className="notice error">{error}</div>}

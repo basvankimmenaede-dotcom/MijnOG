@@ -1,5 +1,7 @@
 'use client'
 
+import {numericColumn} from '../../lib/ui-layout.mjs'
+
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {competitionSummary,formatIP} from '../../lib/boxscore-competition.mjs'
 
@@ -26,8 +28,9 @@ function StatTable({columns,rows,defaultSort='name',descending=false,onSelect}){
     const cmp=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'nl')
     return (sort.desc?-cmp:cmp)||String(a.name).localeCompare(String(b.name),'nl')
   })
+  const numericKeys=new Set(columns.filter(c=>numericColumn(rows,c.key)).map(c=>c.key))
   if(!sorted.length)return <div className="bs-empty"><h3>Geen resultaten</h3><p>Pas de filters of de minimumsteekproef aan.</p></div>
-  return <div className="bs-table-wrap"><table className="bs-table bs-leaderboard"><thead><tr>{columns.map(c=><th key={c.key} scope="col" aria-sort={sort.key===c.key?(sort.desc?'descending':'ascending'):'none'}><button type="button" className="bs-sort" onClick={()=>setSort({key:c.key,desc:sort.key===c.key?!sort.desc:typeof sorted[0]?.[c.key]==='number'})}>{c.label}{sort.key===c.key?(sort.desc?' ↓':' ↑'):''}</button></th>)}</tr></thead><tbody>{sorted.map(r=><tr key={r.key||r.name}>{columns.map(c=><td key={c.key}>{c.key==='name'&&onSelect?<button className="bs-team-link" onClick={()=>onSelect(r.name)}>{r.name}</button>:c.format(r[c.key])}</td>)}</tr>)}</tbody></table></div>
+  return <div className="bs-table-wrap"><table className="bs-table bs-leaderboard"><thead><tr>{columns.map(c=><th key={c.key} scope="col" className={numericKeys.has(c.key)?'bs-number':undefined} aria-sort={sort.key===c.key?(sort.desc?'descending':'ascending'):'none'}><button type="button" className="bs-sort" onClick={()=>setSort({key:c.key,desc:sort.key===c.key?!sort.desc:typeof sorted[0]?.[c.key]==='number'})}>{c.label}{sort.key===c.key?(sort.desc?' ↓':' ↑'):''}</button></th>)}</tr></thead><tbody>{sorted.map(r=><tr key={r.key||r.name}>{columns.map(c=><td key={c.key} className={numericKeys.has(c.key)?'bs-number':undefined}>{c.key==='name'&&onSelect?<button className="bs-team-link" onClick={()=>onSelect(r.name)}>{r.name}</button>:c.format(r[c.key])}</td>)}</tr>)}</tbody></table></div>
 }
 function KPI({items}){
   return <div className="bs-player-header"><div className="bs-kpis">{items.map(([label,value])=><div className="bs-kpi" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div></div>

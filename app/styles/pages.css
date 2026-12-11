@@ -141,3 +141,43 @@
   .og-lineup-editor .lineup-tabs button.og-order-tab{display:none}
 }
 @media(max-width:767px){.og-lineup-footer>.primary{width:100%}}
+
+/* Profile tabs and administration use the shared cards and controls. */
+.player-profile-modal{display:grid;gap:16px}
+.player-profile-modal .player-profile-hero-v2{border-radius:var(--radius-card);padding:16px;margin:0}
+.player-profile-modal .player-profile-identity h2{font-size:24px}
+.player-profile-modal .player-profile-data{margin:0;border-radius:var(--radius-card)}
+.player-profile-modal .player-profile-data>div{min-width:0}
+.player-profile-modal .player-profile-data strong{overflow-wrap:anywhere}
+.player-profile-modal .player-custom-cards,.player-profile-modal .player-coaching-launchers{display:grid;gap:12px;margin:0}
+.player-profile-modal .player-measurement-card,.player-profile-modal .player-attendance-card{border-radius:var(--radius-card)}
+.player-profile-modal .player-measurement-card-head{min-width:0;text-align:left}
+.og-profile-card-link{display:block;width:100%;border:0;background:transparent;color:var(--ink);padding:0;text-align:left}
+.player-profile-modal .player-profile-stats-grid{font-variant-numeric:tabular-nums}
+.og-profile-tabs{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(94px,1fr))}
+.og-admin-layout{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;overflow:hidden}
+.og-admin-layout>.sheet-body{min-height:0;overflow:auto}
+.og-admin-nav{display:none}
+.og-admin-nav button{width:100%;border:0;background:transparent;padding:10px 12px;border-radius:8px;display:flex;align-items:center;gap:9px;text-align:left;color:var(--ink);font-size:13px;font-weight:650;min-height:44px}
+.og-admin-nav button[aria-current=page]{background:var(--action-soft);color:var(--action)}
+.og-admin-nav .icon{width:18px;height:18px}
+.og-admin-layout .admin-row,.og-admin-layout .admin-block,.og-admin-layout .admin-menu-item{border-radius:var(--radius-card)}
+.og-admin-layout .admin-row strong{overflow-wrap:anywhere}
+.og-admin-layout .admin-row small{font-size:12px}
+.og-admin-layout .admin-menu-item small{font-size:12px}
+.og-admin-layout .admin-menu-item strong{font-size:14px}
+.og-admin-layout .admin-menu-item{min-height:64px}
+.og-admin-layout .admin-form-grid{gap:12px}
+.og-admin-layout .competition-manager .admin-row{min-height:64px}
+.og-tab-meer .settings-row{min-height:64px;padding:12px;gap:10px}
+.og-tab-meer .settings-copy strong{font-size:14px}
+.og-tab-meer .settings-copy small{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.og-tab-meer .settings-list,.og-tab-meer .profile-card{border-radius:var(--radius-card)}
+.player-preview-shell .player-preview-tabs{grid-auto-flow:column}
+.player-preview-shell .agenda-card-list{gap:0;border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden}
+@media(min-width:1024px){
+  .og-admin-layout{grid-template-columns:210px minmax(0,1fr)}
+  .og-admin-nav{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding:12px;overflow:auto;background:var(--canvas)}
+  .og-admin-layout .admin-menu-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:767px){.og-profile-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
