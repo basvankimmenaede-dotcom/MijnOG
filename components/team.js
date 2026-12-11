@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { sortOgTeams } from '../lib/events'
 import { capitalize } from '../lib/format'
 import { compressImage } from '../lib/images'
-import { cleanPosition, cleanPositions, personName, staffRoleLabel, teamDisplayName, translateRole } from '../lib/people'
+import { cleanPosition, cleanPositions, personName, staffRoleLabel, teamDisplayName, translateRole, compareTeamMembers } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { ImageCropModal } from './images'
 import { PlayerProfileModal } from './player-profile'
@@ -142,9 +142,8 @@ export function TeamPlayerMeta({ person }) {
 
 export function TeamModal({ team, currentProfile, currentMembership, members, busy, onTeamPhoto, onAvatar, onPerson, onClose }) {
   const players = members.filter(row => row.member_role === 'player')
-  const coachOrder={head_coach:0,assistant_coach:1,pitching_trainer:2,catching_trainer:3}
-  const coaches = members.filter(row => row.member_role === 'coach').sort((a,b)=>(coachOrder[a.team_function]??10)-(coachOrder[b.team_function]??10)||personName(a.person).localeCompare(personName(b.person),'nl'))
-  const staff = members.filter(row => row.member_role === 'staff').sort((a,b)=>personName(a.person).localeCompare(personName(b.person),'nl'))
+  const coaches = members.filter(row => row.member_role === 'coach')
+  const staff = members.filter(row => row.member_role === 'staff')
   const canEditTeamPhoto = currentProfile?.role === 'admin' || currentMembership?.member_role === 'coach'
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target===e.currentTarget) onClose() }}>
     <section className="team-modal" role="dialog" aria-modal="true" aria-label={team.name}><DialogFocus onClose={onClose}/>
@@ -156,21 +155,15 @@ export function TeamModal({ team, currentProfile, currentMembership, members, bu
       <div className="team-modal-body">
         <div className="team-modal-title"><p className="eyebrow orange">{capitalize(team.sport)}</p><h2>{team.name}</h2></div>
         <TeamPeopleSection title="Coaches" rows={coaches} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} />
-        <TeamPeopleSection title="Speelsters" rows={players} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} onPerson={onPerson} canOpenPerson={person => currentProfile?.role==='admin' || currentMembership?.member_role==='coach' || currentProfile?.id===person?.id} />
         <TeamPeopleSection title="Staff" rows={staff} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} />
+        <TeamPeopleSection title="Speelsters" rows={players} admin={currentProfile?.role==='admin'} busy={busy} onAvatar={onAvatar} onPerson={onPerson} canOpenPerson={person => currentProfile?.role==='admin' || currentMembership?.member_role==='coach' || currentProfile?.id===person?.id} />
       </div>
     </section>
   </div>
 }
 
 export function TeamPeopleSection({ title, rows, admin, busy, onAvatar, onPerson, canOpenPerson }) {
-  const displayRows = title === 'Speelsters' ? [...rows].sort((a,b) => {
-    const an = Number.parseInt(a.person?.jersey_number,10)
-    const bn = Number.parseInt(b.person?.jersey_number,10)
-    const av = Number.isFinite(an) ? an : Number.MAX_SAFE_INTEGER
-    const bv = Number.isFinite(bn) ? bn : Number.MAX_SAFE_INTEGER
-    return av - bv || personName(a.person).localeCompare(personName(b.person),'nl')
-  }) : rows
+  const displayRows = [...rows].sort(compareTeamMembers)
   return <section className="team-people-section"><div className="team-people-heading"><h3>{title}</h3><span>{displayRows.length}</span></div>
     {displayRows.length ? <div className="og-team-roster">{displayRows.map(row => { const openable=onPerson && canOpenPerson?.(row.person); return <article className={`og-team-member ${openable?'profile-openable':''}`} key={row.id} onClick={()=>openable&&onPerson(row.person)} role={openable?'button':undefined} tabIndex={openable?0:undefined} onKeyDown={e=>{if(openable&&e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onPerson(row.person)}}}>
       <div className="team-person-avatar-wrap"><ProfileAvatar person={row.person} size="small" />{admin && <label className="avatar-admin-edit" title="Profielfoto aanpassen" onClick={e=>e.stopPropagation()}><Icon name="edit" /><input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) onAvatar(row.person,file); e.target.value='' }} /></label>}</div>

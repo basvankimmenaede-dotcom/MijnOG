@@ -4,7 +4,7 @@ import { DialogFocus } from './dialog-focus'
 
 import { useEffect, useState } from 'react'
 import { capitalize, formatSeasonRange, formatTravelMinutes } from '../lib/format'
-import { cleanPosition, cleanPositions, initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel } from '../lib/people'
+import { cleanPosition, cleanPositions, initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel, compareTeamMembers } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { Icon, PersonSearch, ProfileAvatar, SectionTitle, SettingsModal } from './ui'
 import { CompetitionManager } from './competition-manager'
@@ -475,7 +475,8 @@ export function AdminPanel({ session, onMessage, onChanged }) {
 
   const seasonTeams = teams.filter(team => !selectedSeasonId || String(team.season_id) === String(selectedSeasonId))
   const selectedTeam = teams.find(team => String(team.id) === String(selectedTeamId))
-  const currentMemberships = memberships.filter(row => String(row.team_id) === String(selectedTeamId))
+  const rosterProfiles=new Map(profiles.map(person=>[person.id,person]))
+  const currentMemberships = memberships.filter(row => String(row.team_id) === String(selectedTeamId)).sort((a,b)=>compareTeamMembers({...a,person:rosterProfiles.get(a.profile_id)},{...b,person:rosterProfiles.get(b.profile_id)}))
   const currentProfileIds = new Set(currentMemberships.map(row => row.profile_id))
   const adminPushEnabledIds = new Set(adminPushSubscriptions.filter(row => row.enabled !== false).map(row => row.profile_id))
   const search = memberSearch.trim().toLowerCase()
