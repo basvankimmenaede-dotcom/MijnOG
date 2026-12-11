@@ -12,10 +12,11 @@ export function PersonSearch({value,onChange,placeholder='Zoek persoon'}) {
   return <div className="person-search"><span className="person-search-icon" aria-hidden="true">⌕</span><input type="search" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder}/>{count>0&&count<3?<small>Nog {3-count} teken${3-count===1?'':'s'}</small>:count>=3?<small>Zoeken actief</small>:<small>Zoek vanaf 3 tekens</small>}</div>
 }
 
-export function SettingsModal({ title, onClose, children, wide=false, footer }) {
-  return <div className="settings-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-    <section className={"settings-modal"+(wide?" og-dialog-wide":"")} role="dialog" aria-modal="true" aria-label={title} style={footer?{gridTemplateRows:"auto minmax(0,1fr) auto"}:undefined}><DialogFocus onClose={onClose}/>
-      <header className="settings-modal-header"><h2>{title}</h2><button type="button" className="sheet-icon-button" onClick={onClose} aria-label="Sluiten"><Icon name="close" /></button></header>
+export function SettingsModal({ title, onClose, children, wide=false, footer, busy=false, dirty=false }) {
+  function requestClose(){if(busy)return;if(dirty&&!window.confirm('Onopgeslagen wijzigingen verlaten?'))return;onClose()}
+  return <div className="settings-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) requestClose() }}>
+    <section className={"settings-modal"+(wide?" og-dialog-wide":"")+(footer?" og-dialog-footer-enabled":"")} role="dialog" aria-modal="true" aria-label={title}><DialogFocus onClose={requestClose}/>
+      <header className="settings-modal-header"><h2>{title}</h2><button type="button" className="sheet-icon-button" onClick={requestClose} disabled={busy} aria-label="Sluiten"><Icon name="close" /></button></header>
       <div className="settings-modal-body">{children}</div>{footer&&<footer className="og-dialog-footer">{footer}</footer>}
     </section>
   </div>

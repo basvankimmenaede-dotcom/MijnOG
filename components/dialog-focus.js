@@ -9,8 +9,8 @@ function topDialog(){
   return nodes[nodes.length-1]
 }
 export function DialogFocus({onClose,closeOnEscape=true}){
-  const anchor=useRef(null),closeRef=useRef(onClose)
-  closeRef.current=onClose
+  const anchor=useRef(null),closeRef=useRef(onClose),escapeRef=useRef(closeOnEscape)
+  closeRef.current=onClose;escapeRef.current=closeOnEscape
   useEffect(()=>{
     const dialog=anchor.current?.closest('[role="dialog"]')
     if(!dialog)return
@@ -21,7 +21,7 @@ export function DialogFocus({onClose,closeOnEscape=true}){
     const frame=requestAnimationFrame(()=>{if(topDialog()===dialog&&!dialog.contains(document.activeElement))dialog.focus({preventScroll:true})})
     function key(e){
       if(topDialog()!==dialog)return
-      if(e.key==='Escape'&&closeOnEscape&&closeRef.current){e.preventDefault();e.stopPropagation();closeRef.current();return}
+      if(e.key==='Escape'&&escapeRef.current&&closeRef.current){e.preventDefault();e.stopPropagation();closeRef.current();return}
       if(e.key!=='Tab')return
       const items=[...dialog.querySelectorAll(focusable)].filter(visible)
       if(!items.length){e.preventDefault();dialog.focus();return}
@@ -37,6 +37,6 @@ export function DialogFocus({onClose,closeOnEscape=true}){
       if(oldTab===null)dialog.removeAttribute('tabindex');else dialog.setAttribute('tabindex',oldTab)
       requestAnimationFrame(()=>{if(before?.isConnected&&visible(before)&&(!topDialog()||topDialog().contains(before)))before.focus({preventScroll:true})})
     }
-  },[closeOnEscape])
+  },[])
   return <span ref={anchor} className="og-focus-anchor" aria-hidden="true"/>
 }

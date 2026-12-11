@@ -8,12 +8,11 @@ import { TeamThumb } from './team'
 import { PlayerInvitationCards } from './training'
 import { Icon, PushOnboarding, SectionTitle } from './ui'
 import { ActivityRow, AttendanceStatus } from './activity-row'
+import {homeActivityPlan} from '../lib/ui-layout.mjs'
 
 export function Dashboard({ session, profile, teams=[], events=[], messages=[], playerRequests=[], playerCandidates=[], onRefresh, transportEvents=[], transportResponses=[], calendarState={}, ownAttendance={}, ownGameAttendance={}, onAttendance, attendanceBusy, onAgenda, onTeam, onMore, readOnly=false }) {
   const firstName=profile?.first_name?.trim()||''
-  const upcomingEvents=events.filter(event=>new Date(event.end||event.start).getTime()>=Date.now()).sort((a,b)=>new Date(a.start)-new Date(b.start))
-  const nextEvent=upcomingEvents.find(e=>e.status!=='cancelled')||upcomingEvents[0]||null
-  const upcoming=upcomingEvents.filter(event=>event!==nextEvent).slice(0,3)
+  const {next:nextEvent,upcoming}=homeActivityPlan(events)
   const personalStatus=event=>event.type==='game'?ownGameAttendanceForEvent(event,ownGameAttendance):ownAttendance[String(event.id)]
   return <section className="og-home">
     <div className="og-home-intro"><h1>{firstName?'Hoi '+firstName+'!':'Welkom bij Mijn OG'}</h1><p>Jouw team en komende activiteiten.</p></div>

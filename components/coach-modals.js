@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import {stableSnapshot} from '../lib/ui-layout.mjs'
 import { eventKeyCandidates, eventTeamMatches, eventTransportKey } from '../lib/events'
 import { formatClock, formatLongDate, formatMessageDate, formatShortDate, formatTimeRange } from '../lib/format'
 import { cleanPosition, comparePlayersByJersey, personMatchesSearch, personName, playerSportLine, teamDisplayName } from '../lib/people'
@@ -124,14 +125,15 @@ export function FinalizeAttendanceModal({ event, team, players, attendance, game
   }))
   const [statuses,setStatuses]=useState(initial), [busy,setBusy]=useState(false), [feedback,setFeedback]=useState('')
   const [loading,setLoading]=useState(true),[readError,setReadError]=useState('')
+  const savedStatuses=useRef(stableSnapshot(initial))
   useEffect(()=>{
     let live=true;setLoading(true);setReadError('')
     const query=isGame?supabase.from('game_attendance').select('event_key,profile_id,status,updated_at').in('event_key',eventKeyCandidates(event)):supabase.from('attendance').select('profile_id,status,updated_at').eq('event_id',event.id)
-    Promise.resolve(query).then(({data,error})=>{if(!live)return;if(error){setReadError(error.message);return}const sorted=[...(data||[])].sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));const next={};for(const row of sorted)if(!(row.profile_id in next))next[row.profile_id]=row.status;setStatuses(next)}).catch(e=>{if(live)setReadError(e.message)}).finally(()=>{if(live)setLoading(false)})
+    Promise.resolve(query).then(({data,error})=>{if(!live)return;if(error){setReadError(error.message);return}const sorted=[...(data||[])].sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));const next={};for(const row of sorted)if(!(row.profile_id in next))next[row.profile_id]=row.status;savedStatuses.current=stableSnapshot(next);setStatuses(next)}).catch(e=>{if(live)setReadError(e.message)}).finally(()=>{if(live)setLoading(false)})
     return()=>{live=false}
   },[key,isGame,event.id])
   async function save(){
-    if(loading||readError)return
+    if(busy||loading||readError)return
     const selectedPlayers=players.filter(p=>statuses[p.id])
     if(!selectedPlayers.length){setFeedback('Kies minimaal voor één speelster een status.');return}
     setBusy(true);setFeedback('')
@@ -145,6 +147,7 @@ export function FinalizeAttendanceModal({ event, team, players, attendance, game
         const {data,error}=await supabase.from('attendance').upsert(rows,{onConflict:'event_id,profile_id'}).select('profile_id,status'); if(error)throw error
         if(!rows.every(row=>data?.some(saved=>saved.profile_id===row.profile_id&&saved.status===row.status)))throw Error('Niet alle statussen konden worden bevestigd.')
       }
+      savedStatuses.current=stableSnapshot(statuses)
       const refreshed=await onSaved()
       if(refreshed===false){setFeedback('Aanwezigheid is opgeslagen. Vernieuwen van het overzicht is mislukt.');return}
       setFeedback('Aanwezigheid opgeslagen ✓')
@@ -156,7 +159,7 @@ export function FinalizeAttendanceModal({ event, team, players, attendance, game
     : isGame
       ? [['present','Aanwezig'],['absent','Afwezig'],['late','Te laat']]
       : [['present','Aanwezig'],['maybe','Misschien'],['absent','Afwezig'],['late','Te laat']]
-  return <SettingsModal title={isPast?'Aanwezigheid afronden':'Aanwezigheid beheren'} onClose={onClose}><div className="finalize-session-head"><strong>{event.title}</strong><span>{formatLongDate(event.start)} · {team?.name}</span>{!isPast&&<small>Als coach kun je vooraf de status voor speelsters invullen of corrigeren.</small>}</div>{loading&&<p className="muted">Actuele aanwezigheid ophalen…</p>}{readError&&<div className="notice error">Aanwezigheid ophalen mislukt: {readError}. Sluit en open opnieuw.</div>}<div className="finalize-roster">{!loading&&!readError&&players.map(p=><article key={p.id}><span className="finalize-person"><ProfileAvatar person={p} size="small"/><span><strong>{p.first_name||personName(p)}</strong>{p.is_placeholder&&<small>Nog geen Mijn OG-account</small>}</span></span><div className="finalize-status-grid">{options.map(([value,label])=><button type="button" key={value} className={statuses[p.id]===value?'active':''} disabled={busy} onClick={()=>setStatuses(current=>({...current,[p.id]:value}))}>{label}</button>)}</div></article>)}</div>{feedback&&<div className="push-feedback" role="status">{feedback}</div>}<button className="primary" disabled={busy||loading||!!readError} onClick={save}>{busy?'Opslaan…':'Registratie opslaan'}</button></SettingsModal>
+  return <SettingsModal title={isPast?'Aanwezigheid afronden':'Aanwezigheid beheren'} onClose={onClose} wide busy={busy} dirty={!loading&&stableSnapshot(statuses)!==savedStatuses.current} footer={<button className="primary" disabled={busy||loading||!!readError} onClick={save}>{busy?'Opslaan…':'Registratie opslaan'}</button>}><div className="finalize-session-head"><strong>{event.title}</strong><span>{formatLongDate(event.start)} · {team?.name}</span>{!isPast&&<small>Als coach kun je vooraf de status voor speelsters invullen of corrigeren.</small>}</div>{loading&&<p className="muted">Actuele aanwezigheid ophalen…</p>}{readError&&<div className="notice error">Aanwezigheid ophalen mislukt: {readError}. Sluit en open opnieuw.</div>}<div className="finalize-roster">{!loading&&!readError&&players.map(p=><article key={p.id}><span className="finalize-person"><ProfileAvatar person={p} size="small"/><span><strong>{p.first_name||personName(p)}</strong>{p.is_placeholder&&<small>Nog geen Mijn OG-account</small>}</span></span><div className="finalize-status-grid">{options.map(([value,label])=><button type="button" key={value} aria-pressed={statuses[p.id]===value} className={value+(statuses[p.id]===value?' active':'')} disabled={busy} onClick={()=>setStatuses(current=>({...current,[p.id]:value}))}>{label}</button>)}</div></article>)}</div>{feedback&&<div className="push-feedback" role="status">{feedback}</div>}</SettingsModal>
 }
 
 export function PlayerRequestModal({ session, team, calendarEvents, trainingEvents, onClose, onSaved, onMessage }) {

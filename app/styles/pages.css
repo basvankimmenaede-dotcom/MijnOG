@@ -114,3 +114,30 @@
   .og-coach .og-tabs>button{font-size:12px}
   .og-lineup-toolbar{grid-template-columns:1fr}
 }
+
+.og-lineup-editor-grid{display:grid;gap:16px;min-width:0;align-items:start}
+.og-lineup-editor-grid>section{min-width:0}
+.og-lineup-editor-grid .softball-field{margin:0 auto 12px;border-radius:var(--radius-card)}
+.og-lineup-editor-grid .dp-help{margin:0}
+.og-lineup-field,.og-lineup-order{display:grid;gap:12px;align-content:start}
+.og-lineup-order .batting-order-list{margin-top:0}
+.og-lineup-order .batting-order-row{border-radius:var(--radius-control)}
+.og-lineup-order .lineup-subs{margin-top:4px}
+.og-lineup-editor-grid:not(.show-order) .og-lineup-order{display:none}
+.og-lineup-editor-grid.show-order .og-lineup-field{display:none}
+.og-lineup-title-field{margin-bottom:16px}
+.og-lineup-summary{margin-top:16px;display:grid;gap:4px}
+.og-lineup-summary p{margin:0}
+.og-lineup-summary small{color:var(--muted)}
+.og-lineup-footer{justify-content:space-between;flex-wrap:wrap}
+.og-lineup-footer .lineup-save{width:auto;margin:0}
+.og-lineup-footer .push-feedback{margin:0;flex:1}
+.og-lineup-footer .og-muted{flex:1}
+@media(min-width:1024px){
+  .lineup-modal.og-lineup-editor{width:min(100%,1080px);max-width:1080px}
+  .og-lineup-editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .og-lineup-editor-grid:not(.show-order) .og-lineup-order,.og-lineup-editor-grid.show-order .og-lineup-field{display:grid}
+  .og-lineup-editor .lineup-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .og-lineup-editor .lineup-tabs button.og-order-tab{display:none}
+}
+@media(max-width:767px){.og-lineup-footer>.primary{width:100%}}

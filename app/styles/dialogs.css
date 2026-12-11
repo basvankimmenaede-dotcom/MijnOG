@@ -34,3 +34,8 @@
   .settings-modal-header,.detail-modal-header{padding:10px 12px;min-height:56px}
   .activity-editor .activity-editor-footer{padding-inline:12px}
 }
+
+.settings-modal.og-dialog-footer-enabled{grid-template-rows:auto minmax(0,1fr) auto}
+.og-lineup-editor .lineup-body{flex:1;min-height:0;overflow:auto}
+.og-lineup-editor .lineup-nav-wrap,.og-lineup-editor .og-lineup-footer,.og-lineup-editor .lineup-header{flex-shrink:0}
+.finalize-status-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}

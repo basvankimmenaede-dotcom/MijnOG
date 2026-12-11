@@ -1,6 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { DialogFocus } from './dialog-focus'
+
+import { useEffect, useRef, useState } from 'react'
+import {stableSnapshot} from '../lib/ui-layout.mjs'
 import { eventTypeLabel, sortOgTeams } from '../lib/events'
 import { capitalize, combineDateTime, formatClock, formatLongDate, formatShortDate, formatTimeRange, normalizeMatchText, toDateInput, toTimeInput } from '../lib/format'
 import { initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel } from '../lib/people'
@@ -35,6 +38,9 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     type:event.type||'training', title:event.title||eventTypeLabel(event), date:toDateInput(event.start), start:toTimeInput(event.start), end:toTimeInput(event.end), meet:toTimeInput(event.meetAt), location_name:event.location||'', location_address:event.locationAddress||'', description:event.description||''
   } : { type:'training', title:'Training', date:'', start:'', end:'', meet:'', location_name:'', location_address:'', description:'' })
   const activityLabel = form.type === 'game' ? 'Wedstrijd' : 'Training'
+  const formSnapshot=stableSnapshot({form,selectedTeamIds,selectedGuests,audienceMode,competitionId,repeat,repeatEvery,repeatUntil,newCompetition})
+  const originalSnapshot=useRef(formSnapshot)
+  function requestClose(){if(busy)return;if(formSnapshot!==originalSnapshot.current&&!window.confirm('Onopgeslagen wijzigingen verlaten?'))return;onClose()}
 
   useEffect(() => {
     supabase.from('teams').select('id,name,sport,is_active,season_id,seasons(is_active)').order('name').then(({data,error}) => {if(error)setError(error.message);else setDirectoryTeams(data??[])})
@@ -137,6 +143,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
   }
 
   async function save() {
+    if(busy)return
     if (!selectedTeamIds.length || !form.date || !form.start) return setError('Kies minimaal één team, een datum en starttijd.')
     if(selectedTeamIds.some(id=>!selectableTeams.some(team=>String(team.id)===id)))return setError('Kies een geldig team.')
     if(form.end&&form.end<form.start)return setError('De eindtijd ligt voor de starttijd.')
@@ -192,10 +199,10 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     if (error) setError(error.message); else onSaved()
   }
   function teamRow(team){const checked=selectedTeamIds.includes(String(team.id));const count=memberships.filter(m=>String(m.team_id)===String(team.id)&&m.member_role==='player').length;return <label className={'activity-choice'+(checked?' selected':'')} key={team.id}><input type="checkbox" checked={checked} onChange={()=>toggleTeam(team.id)}/><span>{team.name}<small>{capitalize(team.sport)} · {count} spelers</small></span></label>}
-  return <div className="sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}>
-    <section className="admin-sheet training-sheet activity-editor" role="dialog" aria-modal="true" aria-label={event?activityLabel+' aanpassen':'Activiteit toevoegen'}>
+  return <div className="sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)requestClose()}}>
+    <section className="admin-sheet training-sheet activity-editor" role="dialog" aria-modal="true" aria-label={event?activityLabel+' aanpassen':'Activiteit toevoegen'}><DialogFocus onClose={requestClose}/>
       <div className="sheet-handle"/>
-      <header className="sheet-header"><span className="sheet-icon-spacer"/><div className="sheet-title-center"><p className="eyebrow orange">{event?'ACTIVITEIT BEHEREN':'NIEUWE ACTIVITEIT'}</p><h2>{event?activityLabel+' aanpassen':'Activiteit toevoegen'}</h2></div><button type="button" className="sheet-icon-button" disabled={busy} onClick={onClose} aria-label="Sluiten"><Icon name="close"/></button></header>
+      <header className="sheet-header"><span className="sheet-icon-spacer"/><div className="sheet-title-center"><p className="eyebrow orange">{event?'ACTIVITEIT BEHEREN':'NIEUWE ACTIVITEIT'}</p><h2>{event?activityLabel+' aanpassen':'Activiteit toevoegen'}</h2></div><button type="button" className="sheet-icon-button" disabled={busy} onClick={requestClose} aria-label="Sluiten"><Icon name="close"/></button></header>
       <div className="sheet-body"><div className="form-stack training-form activity-form">
         {!event&&<div className="activity-type-tabs" aria-label="Soort activiteit">{[['training','Training'],['game','Wedstrijd']].map(([value,label])=><button type="button" key={value} aria-pressed={form.type===value} className={form.type===value?'active':''} onClick={()=>changeType(value)}>{label}</button>)}</div>}
         <section className="activity-block"><h3>{activityLabel}gegevens</h3>
@@ -233,7 +240,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
 }
 
 export function AbsenceModal({ event, reason, setReason, busy, onCancel, onConfirm }) {
-  return <div className="modal-backdrop"><section className="confirm-modal"><span className="confirm-icon"><Icon name="calendar" /></span><h2>Afmelden bevestigen</h2><p>Je meldt je af voor <strong>{event.title}</strong> op {formatShortDate(event.start)}.</p><label>Reden van afmelding<textarea rows="4" value={reason} onChange={e => setReason(e.target.value)} placeholder="Waarom kun je niet aanwezig zijn?" required /></label><div className="modal-actions"><button className="secondary" onClick={onCancel} disabled={busy}>Annuleren</button><button className="danger-solid" onClick={onConfirm} disabled={busy}>{busy?'Opslaan…':'Afmelding bevestigen'}</button></div></section></div>
+  return <div className="modal-backdrop"><section className="confirm-modal" role="dialog" aria-modal="true" aria-label="Afmelden bevestigen"><DialogFocus onClose={onCancel} closeOnEscape={!busy}/><span className="confirm-icon"><Icon name="calendar" /></span><h2>Afmelden bevestigen</h2><p>Je meldt je af voor <strong>{event.title}</strong> op {formatShortDate(event.start)}.</p><label>Reden van afmelding<textarea rows="4" value={reason} onChange={e => setReason(e.target.value)} placeholder="Waarom kun je niet aanwezig zijn?" required /></label><div className="modal-actions"><button className="secondary" onClick={onCancel} disabled={busy}>Annuleren</button><button className="danger-solid" onClick={onConfirm} disabled={busy}>{busy?'Opslaan…':'Afmelding bevestigen'}</button></div></section></div>
 }
 
 export function PlayerInvitationCards({ session, requests = [], candidates = [], teams = [], onRefresh }) {
