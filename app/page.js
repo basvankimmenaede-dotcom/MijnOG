@@ -56,7 +56,8 @@ export default function HomePage() {
   const [competitions, setCompetitions] = useState([])
   const [swingAccess, setSwingAccess] = useState(null)
   const loadedDataRef = useRef(new Set())
-  const loadingDataRef = useRef(new Set())
+  const loadingDataRef = useRef(new Map())
+  const refreshQueueRef = useRef(Promise.resolve())
   const fullEventsLoadedRef = useRef(false)
 
   useEffect(() => {
@@ -184,9 +185,17 @@ export default function HomePage() {
     fullEventsLoadedRef.current = true
   }
 
-  async function ensureData(key, userId = session?.user?.id) {
-    if (!userId || loadedDataRef.current.has(key) || loadingDataRef.current.has(key)) return
-    loadingDataRef.current.add(key)
+  async function ensureData(key, userId = session?.user?.id, force = false) {
+    if (!userId) return null
+    const pending = loadingDataRef.current.get(key)
+    if (pending) {
+      if (!force) return pending
+      await pending
+      return ensureData(key,userId,true)
+    }
+    if (!force && loadedDataRef.current.has(key)) return null
+    if (force) loadedDataRef.current.delete(key)
+    const task = (async()=>{
     let result = null
     try {
       switch (key) {
@@ -211,9 +220,13 @@ export default function HomePage() {
         case 'swingAccess': result = await timedQuery('LAZY swing access', supabase.from('swing_analyzer_permissions').select('access_level').eq('profile_id', userId).maybeSingle()); if (!result.error) setSwingAccess(profile?.role === 'admin' ? 'admin' : result.data?.access_level || null); break
       }
       if (result && !result.error) loadedDataRef.current.add(key)
+      return result
     } finally {
       loadingDataRef.current.delete(key)
     }
+    })()
+    loadingDataRef.current.set(key,task)
+    return task
   }
 
   async function ensureDataForTab(tab, userId = session?.user?.id) {
@@ -228,7 +241,7 @@ export default function HomePage() {
       Meer: ['attendance','gameAttendance','memberships','gameStats','measurements','cards','cardMetrics','pitchingStats','competitions']
     }
     if (tab !== 'Home') await loadFullEvents()
-    await Promise.all((keysByTab[tab] || []).map(key => ensureData(key, userId)))
+    await Promise.all((keysByTab[tab] || []).map(key => ensureData(key, userId, ['attendance','gameAttendance','competitions'].includes(key))))
     const elapsed = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tabStarted)
     console.info(`[MIJN OG PERF] TAB ${tab} ready: ${elapsed} ms`)
   }
@@ -289,7 +302,20 @@ export default function HomePage() {
   }
 
   async function refreshAppData() {
-    if (session?.user?.id) await loadUserData(session.user.id, session.access_token)
+    const userId=session?.user?.id
+    if(!userId)return false
+    const run=async()=>{
+      const keys=new Set([...loadedDataRef.current,...loadingDataRef.current.keys(),'attendance','gameAttendance','competitions'])
+      const hadFullEvents=fullEventsLoadedRef.current
+      await loadUserData(userId,session.access_token)
+      if(hadFullEvents){fullEventsLoadedRef.current=false;await loadFullEvents()}
+      const results=await Promise.all([...keys].map(key=>ensureData(key,userId,true)))
+      if(results.some(r=>r?.error)){setMessage('Wijziging opgeslagen, maar gegevens vernieuwen mislukt. Vernieuw de app.');return false}
+      return true
+    }
+    const next=refreshQueueRef.current.catch(()=>{}).then(run)
+    refreshQueueRef.current=next
+    try{return await next}catch(e){setMessage('Gegevens vernieuwen mislukt: '+(e.message||'Onbekende fout'));return false}
   }
 
   function navigate(tab) {
