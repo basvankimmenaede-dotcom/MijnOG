@@ -96,7 +96,7 @@ export function LineupMakerModal({ event, team, profiles = [], memberships = [],
       defaults.forEach(id=>{if(!keep.includes(id)&&!excludedSubs.includes(id))keep.push(id)})
       return keep
     })
-  },[field,special.DP,busy,excludedSubs])
+  },[field,special.DP,busy,excludedSubs,players.map(p=>p.id+':'+(attendanceMap[p.id]||'')).join('|')])
 
   const assignedIds=new Set([...fieldIds(),special.DP,special.FLEX].filter(Boolean))
   const currentSelection = picker?.kind==='field' ? field[picker.value] : picker?.kind==='dp' ? special.DP : null
