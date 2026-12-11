@@ -6,6 +6,7 @@ import { formatClock, formatShortDate, formatTimeRange } from '../lib/format'
 import { personName, playerSportLine } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { ActivityDetailModal } from './agenda'
+import { LineupWorkspace } from './lineup-workspace'
 import { TrainingDetailModal } from './attendance'
 import { CoachMessageModal, CoachStatEntryModal, CoachStatsModal, FinalizeAttendanceModal, NominatePlayersModal, PlayerRequestDetailModal, PlayerRequestModal } from './coach-modals'
 import { PlayerProfileModal } from './player-profile'
@@ -30,6 +31,7 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
   const [coachStatsOpen, setCoachStatsOpen] = useState(false)
   const [statEntryOpen, setStatEntryOpen] = useState(null)
   const [swingAnalyzerOpen, setSwingAnalyzerOpen] = useState(false)
+  const [lineupOpen,setLineupOpen]=useState(false)
 
   useEffect(() => {
     supabase.from('teams').select('id,name,sport,is_active,season_id,foys_match_text,seasons(is_active)').eq('is_active', true).then(({data}) => {
@@ -106,6 +108,7 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
       <button onClick={()=>setRequestOpen(true)}><span><Icon name="people"/></span><strong>Invaller aanvragen</strong><small>Verzoek aan coach van ander team</small></button>
       <button onClick={()=>setStaffPlannerOpen(true)}><span><Icon name="person"/></span><strong>Vrijwilligers plannen</strong><small>Trainer, scoorder of begeleiding</small></button>
       <button onClick={()=>setCoachStatsOpen(true)}><span><Icon name="stats"/></span><strong>Team stats</strong><small>Team & persoonlijke cijfers</small></button>
+      <button type="button" onClick={()=>setLineupOpen(true)}><span><Icon name="clipboard"/></span><strong>Line-ups</strong><small>Opstellingen maken & vergelijken</small></button>
       {profile?.role === 'admin' && <button type="button" onClick={()=>window.location.assign('/boxscore')}><span><Icon name="clipboard"/></span><strong>Scouting</strong><small>Tegenstanders, wedstrijdvoorbereiding & scoutingkaarten</small></button>}
       {(profile?.role === 'admin' || swingAccess === 'coach' || swingAccess === 'admin') && <button className="swing-launch" onClick={()=>setSwingAnalyzerOpen(true)}><span><Icon name="swing"/></span><strong>Swing Analyzer</strong><small>Video, coachanalyse & drills</small></button>}
     </div>
@@ -137,6 +140,7 @@ export function CoachDashboard({ session, profile, teams, competitions = [], gam
     <SectionTitle title="Pushstatus team" />
     <div className="coach-push-list">{teamPlayers.map(person=><article key={person.id}><span><ProfileAvatar person={person} size="small"/><strong>{person.first_name||personName(person)}</strong></span><small>{pushEnabledIds.has(person.id)?'Meldingen actief':'Nog niet ingeschakeld'}</small></article>)}</div>
 
+    {lineupOpen && selectedTeam && <LineupWorkspace key={selectedTeam.id} team={selectedTeam} profiles={profiles} memberships={memberships} gameStats={gameStats} games={teamGames} gameAttendance={gameAttendance} profile={profile} session={session} onClose={()=>setLineupOpen(false)}/>}
     {trainingEditorOpen && <TrainingEditor profile={profile} teams={coachTeams} competitions={competitions} profiles={profiles} memberships={memberships} event={editingCoachEvent} onClose={()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null)}} onSaved={async()=>{setTrainingEditorOpen(false);setEditingCoachEvent(null);await onRefresh()}} />}
     {messageOpen && <CoachMessageModal session={session} team={selectedTeam} messages={messages.filter(message=>Number(message.team_id)===Number(selectedTeam?.id))} onClose={()=>setMessageOpen(false)} onChanged={onRefresh} onMessage={onMessage} />}
     {requestOpen && <PlayerRequestModal session={session} team={selectedTeam} teams={coachTeams} profiles={profiles} memberships={memberships} calendarEvents={calendarEvents} trainingEvents={trainingEvents} onClose={()=>setRequestOpen(false)} onSaved={async()=>{setRequestOpen(false);await onRefresh()}} onMessage={onMessage} />}
