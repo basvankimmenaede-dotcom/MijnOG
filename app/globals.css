@@ -3201,3 +3201,29 @@ button.swing-primary { width: 100%; margin-top: 12px; border: 0; background: var
 @media(max-width:420px){.activity-editor .sheet-body{padding:10px}.activity-editor .activity-block{padding:10px}.activity-editor .activity-time-grid{gap:4px}.activity-editor .activity-time-grid input{padding:5px 3px;font-size:14px!important}.activity-editor .activity-team-list{grid-template-columns:1fr}.activity-editor-footer{padding-left:10px;padding-right:10px}}
 /* Restore native checkbox controls in older coach panels too. */
 .coach-page input[type=checkbox],.training-sheet input[type=checkbox]{appearance:auto;-webkit-appearance:auto;min-height:18px;max-width:22px;padding:0;accent-color:var(--og-orange,#f36f21)}
+
+/* Read-only player preview and competition management. */
+.player-preview-shell{display:grid;gap:12px}
+.player-preview-banner{display:flex;align-items:center;gap:10px;padding:12px;background:#fff3e9;border:1px solid #f4cfb5;border-radius:12px;color:#974514}
+.player-preview-banner>span,.player-preview-identity>div,.player-preview-team{display:grid;gap:3px}
+.player-preview-banner small{font-size:11px;line-height:1.4}
+.player-preview-identity{display:flex;align-items:center;gap:10px}
+.player-preview-identity small,.player-preview-team small{color:var(--muted)}
+.player-preview-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#f3f1ef;border-radius:11px}
+.player-preview-tabs button{min-height:36px;border:0;border-radius:8px;background:transparent;font-size:12px;font-weight:700}
+.player-preview-tabs button.active{background:#fff;color:var(--og-orange)!important;box-shadow:0 2px 6px #0001}
+.player-preview-shell select,.competition-manager select{appearance:auto;-webkit-appearance:auto;width:100%;min-height:40px}
+.player-preview-shell .activity-block,.player-preview-detail{display:grid;gap:9px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.player-preview-shell .activity-block-head,.competition-manager .activity-block-head,.player-preview-detail .activity-block-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.player-preview-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.player-preview-stats>div{display:grid;gap:4px;padding:9px 5px;text-align:center;background:#f6f4f2;border-radius:8px}
+.player-preview-stats strong{font-size:18px}
+.player-preview-stats small{color:var(--muted)}
+.player-preview-detail p,.player-preview-detail h3{margin:0}
+.player-preview-detail small{color:var(--muted)}
+.preview-status{display:inline-block;padding:8px;border-radius:8px;background:#f2f1ef;color:#555}
+.preview-status.present,.preview-status.late{background:#e8f7ed;color:#237544}
+.preview-status.absent,.preview-status.injured{background:#feecec;color:#b91c1c}
+.competition-manager .activity-block-head>label{flex:1}
+.competition-manager .activity-choice{display:flex;align-items:center;gap:8px}
+.competition-manager .activity-choice input{appearance:auto;-webkit-appearance:auto;width:18px;height:18px;min-height:18px;padding:0;accent-color:var(--og-orange)}
