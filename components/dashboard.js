@@ -8,15 +8,15 @@ import { TeamThumb } from './team'
 import { PlayerInvitationCards } from './training'
 import { EmptyState, Icon, PushOnboarding, SectionTitle } from './ui'
 
-export function Dashboard({ session, profile, teams, events, messages = [], playerRequests = [], playerCandidates = [], onRefresh, transportEvents, transportResponses, calendarConnection, calendarState, ownAttendance, onAttendance, attendanceBusy, onAgenda, onTeam, onStats, onMore }) {
+export function Dashboard({ session, profile, teams, events, messages = [], playerRequests = [], playerCandidates = [], onRefresh, transportEvents, transportResponses, calendarConnection, calendarState, ownAttendance, onAttendance, attendanceBusy, onAgenda, onTeam, onStats, onMore, readOnly=false }) {
   const firstName = profile?.first_name?.trim() || ''
   const upcomingEvents = events.filter(event => new Date(event.end || event.start).getTime() >= Date.now())
   const nextEvent = upcomingEvents[0] || null
   const upcoming = upcomingEvents.slice(0, 3)
   return <>
     <section className="home-intro centered-copy"><h1>{firstName ? `Hoi ${firstName}!` : 'Welkom bij Mijn OG'}</h1><p className="muted no-margin">Alles wat voor jou en je team belangrijk is, op één plek.</p></section>
-    <PushOnboarding session={session} onOpen={onMore} prominent />
-    <PlayerInvitationCards session={session} requests={playerRequests} candidates={playerCandidates} teams={teams} onRefresh={onRefresh} />
+    {!readOnly&&<PushOnboarding session={session} onOpen={onMore} prominent />}
+    {!readOnly&&<PlayerInvitationCards session={session} requests={playerRequests} candidates={playerCandidates} teams={teams} onRefresh={onRefresh} />}
     <section className={`hero-event ${nextEvent?.type === 'training' ? 'training-hero' : ''}`}>
       <div className="hero-ball" aria-hidden="true" />
       <div className="hero-topline"><span>VOLGENDE ACTIVITEIT</span>{nextEvent && <span className="hero-badge">{eventTypeLabel(nextEvent)}</span>}</div>
