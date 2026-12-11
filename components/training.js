@@ -7,7 +7,7 @@ import { initials, personMatchesSearch, personName, playerSportLine, staffRoleLa
 import { supabase } from '../lib/supabase'
 import { Icon, PersonSearch, SettingsModal } from './ui'
 
-export function TrainingEditor({ profile, teams, competitions = [], profiles, memberships, event, onClose, onSaved }) {
+export function TrainingEditor({ profile, teams, competitions = [], profiles, memberships, event, defaultTeamId, onCompetitionsChanged, onClose, onSaved }) {
   const [directoryTeams, setDirectoryTeams] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -15,7 +15,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
   const [repeat, setRepeat] = useState(false)
   const [repeatEvery, setRepeatEvery] = useState('1')
   const [repeatUntil, setRepeatUntil] = useState('')
-  const [selectedTeamIds, setSelectedTeamIds] = useState(() => (event?.teamIds?.length ? event.teamIds.map(String) : event?.teamId ? [String(event.teamId)] : []))
+  const [selectedTeamIds, setSelectedTeamIds] = useState(() => (event?.teamIds?.length ? event.teamIds.map(String) : event?.teamId ? [String(event.teamId)] : defaultTeamId!=null ? [String(defaultTeamId)] : teams.length===1 ? [String(teams[0].id)] : []))
   const [selectedGuests, setSelectedGuests] = useState(() => event?.guestProfileIds ?? [])
   const [audienceMode, setAudienceMode] = useState(() => event?.audienceMode || 'all')
   const [clubStaff, setClubStaff] = useState([])
@@ -23,22 +23,31 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
   const [selectedStaff, setSelectedStaff] = useState([])
   const [competitionId, setCompetitionId] = useState(() => event?.competitionId ? String(event.competitionId) : '')
   const [newCompetition, setNewCompetition] = useState(null)
-  const [createdCompetition, setCreatedCompetition] = useState(null)
-  const competitionChoices = createdCompetition ? [...competitions, createdCompetition] : competitions
+  const [competitionChoices,setCompetitionChoices]=useState(competitions)
+  const [competitionLoading,setCompetitionLoading]=useState(true)
+  const [competitionError,setCompetitionError]=useState('')
+  const [locations,setLocations]=useState([])
+  const [otherTeamsOpen,setOtherTeamsOpen]=useState(false)
+  const [guestsOpen,setGuestsOpen]=useState(false)
+  const [descriptionOpen,setDescriptionOpen]=useState(Boolean(event?.description))
+  const [audienceChoice,setAudienceChoice]=useState(event?.audienceMode==='selected'?'manual':'all')
   const [form, setForm] = useState(() => event ? {
     type:event.type||'training', title:event.title||eventTypeLabel(event), date:toDateInput(event.start), start:toTimeInput(event.start), end:toTimeInput(event.end), meet:toTimeInput(event.meetAt), location_name:event.location||'', location_address:event.locationAddress||'', description:event.description||''
   } : { type:'training', title:'Training', date:'', start:'', end:'', meet:'', location_name:'', location_address:'', description:'' })
   const activityLabel = form.type === 'game' ? 'Wedstrijd' : 'Training'
 
   useEffect(() => {
-    supabase.from('teams').select('id,name,sport,is_active,season_id').eq('is_active',true).order('name').then(({data}) => setDirectoryTeams(data??[]))
+    supabase.from('teams').select('id,name,sport,is_active,season_id,seasons(is_active)').order('name').then(({data,error}) => {if(error)setError(error.message);else setDirectoryTeams(data??[])})
+    supabase.from('competitions').select('*').order('season_year',{ascending:false}).order('name').then(({data,error})=>{setCompetitionLoading(false);if(error)setCompetitionError(error.message);else setCompetitionChoices(data||[])})
+    supabase.from('club_locations').select('id,name,address').eq('is_active',true).order('name').then(({data})=>setLocations(data||[]))
     supabase.from('club_staff').select('id,profile_id,staff_role,label,profiles(id,first_name,last_name,avatar_url)').eq('is_active',true).then(({data}) => setClubStaff(data??[]))
     if(event?.id) supabase.from('event_staff_assignments').select('*').eq('event_id',event.id).then(({data})=>{const rows=data??[];setStaffAssignments(rows);setSelectedStaff(rows.map(row=>({club_staff_id:row.club_staff_id,task_role:row.task_role})))} )
   }, [])
 
-  const selectableTeams = sortOgTeams(profile?.role === 'admin' ? directoryTeams : directoryTeams.filter(team => teams.some(own => Number(own.id)===Number(team.id) && own.member_role==='coach')))
+  const originalTeamIds=new Set((event?.teamIds?.length?event.teamIds:event?.teamId?[event.teamId]:[]).map(String))
+  const selectableTeams = sortOgTeams(directoryTeams.filter(team=>(originalTeamIds.has(String(team.id))||(team.is_active!==false&&team.seasons?.is_active!==false))&&(profile?.role==='admin'||teams.some(own=>Number(own.id)===Number(team.id)&&own.member_role==='coach'))))
 
-  const selectedTeamMemberIds = new Set(memberships.filter(m => selectedTeamIds.includes(String(m.team_id))).map(m => m.profile_id))
+  const selectedTeamMemberIds = new Set(memberships.filter(m => selectedTeamIds.includes(String(m.team_id))&&m.member_role==='player').map(m => m.profile_id))
   const teamPlayers = profiles.filter(person => selectedTeamMemberIds.has(person.id))
   const search = guestSearch.trim().toLowerCase()
   const guestCandidates = profiles.filter(person => !selectedTeamMemberIds.has(person.id) && !selectedGuests.includes(person.id) && personMatchesSearch(person,guestSearch))
@@ -55,19 +64,41 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     return [person.primary_position,...(Array.isArray(person.secondary_positions)?person.secondary_positions:String(person.secondary_positions||'').split(/[,/]/))].map(normalizeMatchText)
   }
   function chooseAudience(mode) {
+    setAudienceChoice(mode)
     setAudienceMode(mode==='all'?'all':'selected')
     if(mode==='all') return setSelectedGuests([])
     if(mode==='manual') return
     const wanted = mode==='pitchers'?['p']:mode==='catchers'?['c']:['p','c']
     setSelectedGuests(teamPlayers.filter(person=>positionCodes(person).some(code=>wanted.includes(code))).map(person=>person.id))
   }
-  function toggleParticipant(id){setAudienceMode('selected');setSelectedGuests(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id])}
+  function toggleParticipant(id){setAudienceChoice('manual');setAudienceMode('selected');setSelectedGuests(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id])}
   function addGuest(id) { setSelectedGuests(current => [...current,id]); setGuestSearch('') }
   function removeGuest(id) { setSelectedGuests(current => current.filter(v => v!==id)) }
   function toggleStaff(person) {
     setSelectedStaff(current => current.some(row=>row.club_staff_id===person.id) ? current.filter(row=>row.club_staff_id!==person.id) : [...current,{club_staff_id:person.id,task_role:person.staff_role}])
   }
 
+  const year=Number(form.date.slice(0,4))||null
+  const availableCompetitions=competitionChoices.filter(c=>(c.is_active!==false||String(c.id)===String(event?.competitionId))&&(!c.team_id||selectedTeamIds.includes(String(c.team_id)))&&year===Number(c.season_year))
+  useEffect(()=>{if(competitionId&&year&&!competitionLoading&&!availableCompetitions.some(c=>String(c.id)===competitionId))setCompetitionId('')},[year,selectedTeamIds.join(','),competitionLoading,competitionChoices])
+  function updateForm(key,value){setForm(current=>({...current,[key]:value}))}
+  function changeType(type){setForm(current=>({...current,type,title:current.title==='Training'||current.title==='Wedstrijd'?(type==='game'?'Wedstrijd':'Training'):current.title}));if(type==='game'){setAudienceMode('all');setAudienceChoice('all');setSelectedGuests(current=>current.filter(id=>!selectedTeamMemberIds.has(id)))}}
+  async function createCompetition(){
+    if(!year||!selectedTeamIds.length||!newCompetition?.name.trim())return
+    setBusy(true);setCompetitionError('')
+    try{
+      const teamId=Number(selectedTeamIds[0]),name=newCompetition.name.trim()
+      const {data:existing,error:readError}=await supabase.from('competitions').select('*').eq('season_year',year).eq('team_id',teamId)
+      if(readError)throw readError
+      const same=(existing||[]).find(c=>c.name.trim().toLocaleLowerCase('nl')===name.toLocaleLowerCase('nl'))
+      if(same?.is_active===false)throw Error('Deze competitie bestaat al maar is inactief. Activeer deze via Clubbeheer.')
+      let item=same
+      if(!item){const {data,error}=await supabase.from('competitions').insert({team_id:teamId,season_year:year,name,competition_type:newCompetition.type,source:'manual',created_by:profile.id}).select('*').single();if(error)throw error;item=data}
+      setCompetitionChoices(old=>[...old.filter(c=>c.id!==item.id),item]);setCompetitionId(String(item.id));setNewCompetition(null)
+      if(onCompetitionsChanged)await onCompetitionsChanged()
+    }catch(e){setCompetitionError(e.message||'Competitie aanmaken mislukt.')}
+    finally{setBusy(false)}
+  }
   async function syncStaff(eventId) {
     const wanted=new Map(selectedStaff.map(row=>[`${row.club_staff_id}:${row.task_role}`,row]))
     const current=new Map(staffAssignments.map(row=>[`${row.club_staff_id}:${row.task_role}`,row]))
@@ -107,9 +138,12 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
 
   async function save() {
     if (!selectedTeamIds.length || !form.date || !form.start) return setError('Kies minimaal één team, een datum en starttijd.')
-    if (form.type==='game' && !competitionId) return setError('Kies een competitie of toernooi voor deze wedstrijd.')
+    if(selectedTeamIds.some(id=>!selectableTeams.some(team=>String(team.id)===id)))return setError('Kies een geldig team.')
+    if(form.end&&form.end<form.start)return setError('De eindtijd ligt voor de starttijd.')
+    if(form.meet&&form.meet>form.start)return setError('De verzameltijd ligt na de starttijd.')
+    if (form.type==='game' && (!competitionId||competitionLoading||!availableCompetitions.some(c=>String(c.id)===competitionId))) return setError('Kies een competitie of toernooi voor deze wedstrijd.')
     if (form.type==='game') { const comp=competitionChoices.find(c=>String(c.id)===String(competitionId)); const y=Number(String(form.date).slice(0,4)); if(comp&&Number(comp.season_year)!==y) return setError('De gekozen competitie hoort bij een ander seizoen. Kies de juiste competitie.'); if(comp?.team_id&&!selectedTeamIds.includes(String(comp.team_id))) return setError('De gekozen competitie hoort bij een ander team.') }
-    if (audienceMode==='selected' && !selectedGuests.length) return setError('Selecteer minimaal één deelnemer voor deze training.')
+    if (form.type==='training' && audienceMode==='selected' && !selectedGuests.length) return setError('Selecteer minimaal één deelnemer voor deze training.')
     setBusy(true); setError('')
     const payload = { team_id:Number(selectedTeamIds[0]), type:form.type, competition_id:form.type==='game'?Number(competitionId):null, status:form.type==='game'?(event?.status||'scheduled'):'scheduled', audience_mode:form.type==='training'?audienceMode:'all', title:form.title.trim()||activityLabel, description:form.description.trim()||null, start_at:combineDateTime(form.date,form.start), end_at:form.end?combineDateTime(form.date,form.end):null, meet_at:form.meet?combineDateTime(form.date,form.meet):null, location_name:form.location_name.trim()||null, location_address:form.location_address.trim()||null, updated_at:new Date().toISOString() }
     try {
@@ -149,7 +183,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
           }
         }
       }
-      setBusy(false); onSaved()
+      await onSaved(); setBusy(false)
     } catch (err) { setBusy(false); setError(err.message || 'Opslaan mislukt.') }
   }
   async function remove() {
@@ -157,7 +191,45 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     setBusy(true); const {error} = await supabase.from('events').delete().eq('id',event.id); setBusy(false)
     if (error) setError(error.message); else onSaved()
   }
-  return <div className="sheet-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) onClose() }}><section className="admin-sheet training-sheet"><div className="sheet-handle"/><header className="sheet-header"><span className="sheet-icon-spacer"/><div className="sheet-title-center"><p className="eyebrow orange">{event?`${activityLabel.toUpperCase()} BEHEREN`:'NIEUWE ACTIVITEIT'}</p><h2>{event?`${activityLabel} aanpassen`:'Activiteit toevoegen'}</h2></div><button className="sheet-icon-button" onClick={onClose}><Icon name="close" /></button></header><div className="sheet-body"><div className="form-stack training-form">{!event&&<label>Soort activiteit<select value={form.type} onChange={e=>{const type=e.target.value;setForm(current=>({...current,type,title:current.title==='Training'||current.title==='Wedstrijd'?(type==='game'?'Wedstrijd':'Training'):current.title}))}}><option value="training">Training</option><option value="game">Wedstrijd</option></select></label>}<section className="audience-picker"><div className="picker-heading"><div><strong>Teams & deelnemers</strong><small>{invitedCount} deelnemer{invitedCount===1?'':'s'} uitgenodigd</small></div></div><div className="team-checkbox-list">{selectableTeams.map(team => <label className="team-check" key={team.id}><input type="checkbox" checked={selectedTeamIds.includes(String(team.id))} onChange={() => toggleTeam(team.id)} /><span><strong>{team.name}</strong><small>{capitalize(team.sport)}</small></span></label>)}</div>{!selectableTeams.length && <div className="admin-empty">Je hebt geen teams waarvoor je activiteiten kunt beheren.</div>}{form.type==='training'&&selectedTeamIds.length>0&&<div className="training-group-picker"><div className="picker-heading"><div><strong>Wie trainen er?</strong><small>Kies het hele team of een gerichte groep</small></div></div><div className="training-group-options">{[['all','Hele team'],['pitchers','Pitchers'],['catchers','Catchers'],['battery','Pitchers & catchers'],['manual','Zelf kiezen']].map(([value,label])=><button type="button" key={value} className={(value==='all'&&audienceMode==='all')||(value==='manual'&&audienceMode==='selected')?'active':''} onClick={()=>chooseAudience(value)}>{label}</button>)}</div>{audienceMode==='selected'&&<div className="participant-check-list">{teamPlayers.map(person=><label className="team-check" key={person.id}><input type="checkbox" checked={selectedGuests.includes(person.id)} onChange={()=>toggleParticipant(person.id)}/><span><strong>{personName(person)}</strong><small>{playerSportLine(person)}</small></span></label>)}</div>}</div>}<div className="guest-picker"><div className="picker-heading"><div><strong>Extra deelnemers</strong><small>Voor iemand die een keer aansluit</small></div></div>{selectedGuests.length>0 && <div className="selected-guests">{selectedGuests.map(id => { const person=profiles.find(p => p.id===id); return <button key={id} type="button" onClick={() => removeGuest(id)}>{personName(person)} <span>×</span></button> })}</div>}<PersonSearch value={guestSearch} onChange={setGuestSearch} placeholder="Zoek persoon" />{guestSearch.trim().length>=3 && <div className="guest-results">{guestCandidates.slice(0,10).map(person => <button type="button" key={person.id} onClick={() => addGuest(person.id)}><span className="member-avatar small">{initials(person)}</span><span><strong>{personName(person)}</strong><small>{profileTeamNames(person.id)}</small></span><span>+ Toevoegen</span></button>)}{!guestCandidates.length && <div className="admin-empty">Geen spelers gevonden.</div>}</div>}</div></section>{form.type==='game'&&<section className="competition-picker-card"><div className="picker-heading"><div><strong>Competitie / toernooi</strong><small>FOYS-wedstrijden vallen automatisch onder KNBSB. Handmatige wedstrijden koppel je hier.</small></div></div><label>Competitie<select value={competitionId} onChange={e=>{if(e.target.value==='__new__'){setNewCompetition({name:'',type:'friendly'});setCompetitionId('')}else{setCompetitionId(e.target.value);setNewCompetition(null)}}}><option value="">Kies competitie…</option>{competitionChoices.filter(c=>!c.team_id||selectedTeamIds.includes(String(c.team_id))).filter(c=>Number(c.season_year)===Number((form.date||new Date().getFullYear().toString()).slice(0,4))).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}<option value="__new__">+ Nieuwe competitie / toernooi</option></select></label>{newCompetition&&<div className="competition-create-inline"><label>Naam<input value={newCompetition.name} onChange={e=>setNewCompetition({...newCompetition,name:e.target.value})} placeholder="Bijv. Indoor Cup 2026"/></label><label>Type<select value={newCompetition.type} onChange={e=>setNewCompetition({...newCompetition,type:e.target.value})}><option value="friendly">Oefenwedstrijden</option><option value="tournament">Toernooi</option><option value="cup">Beker</option><option value="competition">Competitie</option><option value="other">Overig</option></select></label><button type="button" className="secondary orange-outline" disabled={busy||!newCompetition.name.trim()||!selectedTeamIds.length} onClick={async()=>{setBusy(true);setError('');const year=Number((form.date||new Date().getFullYear().toString()).slice(0,4));const {data,error}=await supabase.from('competitions').insert({team_id:Number(selectedTeamIds[0]),season_year:year,name:newCompetition.name.trim(),competition_type:newCompetition.type,source:'manual',created_by:profile.id}).select('id,name,season_year,team_id,competition_type,source').single();setBusy(false);if(error)return setError(error.message);setCreatedCompetition(data);setCompetitionId(String(data.id));setNewCompetition(null)}}>Competitie aanmaken</button></div>}</section>}<label>Titel<input value={form.title} onChange={e => setForm({...form,title:e.target.value})}/></label><div className="form-two equal-fields"><label>Datum<input type="date" value={form.date} onChange={e => setForm({...form,date:e.target.value})}/></label><label>Verzameltijd<input type="time" value={form.meet} onChange={e => setForm({...form,meet:e.target.value})}/></label></div><div className="form-two equal-fields"><label>Starttijd<input type="time" value={form.start} onChange={e => setForm({...form,start:e.target.value})}/></label><label>Eindtijd<input type="time" value={form.end} onChange={e => setForm({...form,end:e.target.value})}/></label></div>{!event && form.type==='training' && <section className="repeat-card"><label className="repeat-toggle"><span><strong>Herhalen</strong><small>Maak automatisch meerdere trainingen aan</small></span><input type="checkbox" checked={repeat} onChange={e => setRepeat(e.target.checked)} /></label>{repeat && <div className="form-two equal-fields"><label>Herhaal elke<select value={repeatEvery} onChange={e => setRepeatEvery(e.target.value)}><option value="1">1 week</option><option value="2">2 weken</option><option value="3">3 weken</option><option value="4">4 weken</option></select></label><label>Eindigt<input type="date" value={repeatUntil} min={form.date} onChange={e => setRepeatUntil(e.target.value)} /></label></div>}</section>}<label>Locatie<input value={form.location_name} onChange={e => setForm({...form,location_name:e.target.value})} placeholder="Bijv. Van der Aart Sportpark"/></label><label>Adres<input value={form.location_address} onChange={e => setForm({...form,location_address:e.target.value})} placeholder="Straat, plaats"/></label><label>Omschrijving<textarea rows="4" value={form.description} onChange={e => setForm({...form,description:e.target.value})} placeholder={form.type==='game'?'Tegenstander of aanvullende wedstrijdinformatie':'Wat gaan we trainen?'}/></label>{error && <div className="notice error">{error}</div>}<button className="primary" disabled={busy||!selectableTeams.length} onClick={save}>{busy?'Opslaan…':'Opslaan'}</button>{event?.type==='game' && <button className="secondary orange-outline" disabled={busy} onClick={async()=>{const next=event.status==='cancelled'?'scheduled':'cancelled';if(next==='cancelled'&&!window.confirm('Wedstrijd aflassen? De wedstrijd blijft in de historie staan, maar telt niet mee als gespeeld.'))return;setBusy(true);const {error}=await supabase.from('events').update({status:next,updated_at:new Date().toISOString()}).eq('id',event.id);setBusy(false);if(error)setError(error.message);else onSaved()}}>{event.status==='cancelled'?'Afgelasting terugdraaien':'Wedstrijd aflassen'}</button>}{event && <button className="secondary orange-outline" disabled={busy} onClick={remove}>{activityLabel} verwijderen</button>}</div></div></section></div>
+  function teamRow(team){const checked=selectedTeamIds.includes(String(team.id));const count=memberships.filter(m=>String(m.team_id)===String(team.id)&&m.member_role==='player').length;return <label className={'activity-choice'+(checked?' selected':'')} key={team.id}><input type="checkbox" checked={checked} onChange={()=>toggleTeam(team.id)}/><span>{team.name}<small>{capitalize(team.sport)} · {count} spelers</small></span></label>}
+  return <div className="sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}>
+    <section className="admin-sheet training-sheet activity-editor" role="dialog" aria-modal="true" aria-label={event?activityLabel+' aanpassen':'Activiteit toevoegen'}>
+      <div className="sheet-handle"/>
+      <header className="sheet-header"><span className="sheet-icon-spacer"/><div className="sheet-title-center"><p className="eyebrow orange">{event?'ACTIVITEIT BEHEREN':'NIEUWE ACTIVITEIT'}</p><h2>{event?activityLabel+' aanpassen':'Activiteit toevoegen'}</h2></div><button type="button" className="sheet-icon-button" disabled={busy} onClick={onClose} aria-label="Sluiten"><Icon name="close"/></button></header>
+      <div className="sheet-body"><div className="form-stack training-form activity-form">
+        {!event&&<div className="activity-type-tabs" aria-label="Soort activiteit">{[['training','Training'],['game','Wedstrijd']].map(([value,label])=><button type="button" key={value} aria-pressed={form.type===value} className={form.type===value?'active':''} onClick={()=>changeType(value)}>{label}</button>)}</div>}
+        <section className="activity-block"><h3>{activityLabel}gegevens</h3>
+          <label>Titel<input value={form.title} onChange={e=>updateForm('title',e.target.value)}/></label>
+          <label>Datum<input type="date" value={form.date} onChange={e=>updateForm('date',e.target.value)}/></label>
+          <div className="activity-time-grid">{[['meet','Verzamelen'],['start','Starttijd'],['end','Eindtijd']].map(([key,label])=><label key={key}>{label}<input type="time" value={form[key]} onChange={e=>updateForm(key,e.target.value)}/></label>)}</div>
+        </section>
+        <section className="activity-block"><div className="activity-block-head"><h3>Teams & deelnemers</h3><span>{invitedCount} spelers / deelnemers</span></div>
+          <div className="activity-team-list">{selectableTeams.filter(t=>selectedTeamIds.includes(String(t.id))).map(teamRow)}</div>
+          <button type="button" className="activity-disclosure" aria-expanded={otherTeamsOpen} onClick={()=>setOtherTeamsOpen(v=>!v)}>{selectedTeamIds.length?'Ander team toevoegen':'Kies een team'} <span>{otherTeamsOpen?'−':'+'}</span></button>
+          {(otherTeamsOpen||!selectedTeamIds.length)&&<div className="activity-team-list">{selectableTeams.filter(t=>!selectedTeamIds.includes(String(t.id))).map(teamRow)}</div>}
+          {!selectableTeams.length&&<p className="muted">Geen beschikbare teams.</p>}
+          {form.type==='training'&&selectedTeamIds.length>0&&<div className="activity-subblock"><label>Wie trainen er?<select value={audienceChoice} onChange={e=>chooseAudience(e.target.value)}>{[['all','Hele team'],['pitchers','Pitchers'],['catchers','Catchers'],['battery','Pitchers & catchers'],['manual','Zelf kiezen']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+            {audienceMode==='selected'&&<div className="activity-team-list activity-player-list">{teamPlayers.map(person=>{const checked=selectedGuests.includes(person.id);return <label key={person.id} className={'activity-choice'+(checked?' selected':'')}><input type="checkbox" checked={checked} onChange={()=>toggleParticipant(person.id)}/><span>{personName(person)}<small>{playerSportLine(person)}</small></span></label>})}</div>}
+          </div>}
+          <button type="button" className="activity-disclosure" aria-expanded={guestsOpen} onClick={()=>setGuestsOpen(v=>!v)}>Extra deelnemers <span>{guestsOpen?'−':'+'}</span></button>
+          {selectedGuests.filter(id=>!selectedTeamMemberIds.has(id)).length>0&&<div className="selected-guests">{selectedGuests.filter(id=>!selectedTeamMemberIds.has(id)).map(id=><button type="button" key={id} onClick={()=>removeGuest(id)}>{personName(profiles.find(p=>p.id===id))} ×</button>)}</div>}
+          {guestsOpen&&<div><PersonSearch value={guestSearch} onChange={setGuestSearch} placeholder="Zoek persoon"/>{guestSearch.trim().length>=3&&<div className="guest-results">{guestCandidates.slice(0,10).map(person=><button type="button" key={person.id} onClick={()=>addGuest(person.id)}><span className="member-avatar small">{initials(person)}</span><span><strong>{personName(person)}</strong><small>{profileTeamNames(person.id)}</small></span><span>+ Toevoegen</span></button>)}{!guestCandidates.length&&<p className="muted">Geen spelers gevonden.</p>}</div>}</div>}
+        </section>
+        {form.type==='game'&&<section className="activity-block"><h3>Competitie / toernooi</h3>
+          <label>Competitie{year?' · seizoen '+year:''}<select value={newCompetition?'__new__':competitionId} disabled={!year||!selectedTeamIds.length||competitionLoading} onChange={e=>{if(e.target.value==='__new__'){setNewCompetition({name:'',type:'friendly'});setCompetitionId('')}else{setCompetitionId(e.target.value);setNewCompetition(null)}}}><option value="">{competitionLoading?'Laden…':!year||!selectedTeamIds.length?'Kies eerst datum en team':'Kies competitie…'}</option>{availableCompetitions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}<option value="__new__">+ Nieuwe competitie / toernooi</option></select></label>
+          {newCompetition&&<div className="activity-subblock"><p className="muted">Seizoen {year||'—'} · {selectableTeams.find(t=>String(t.id)===selectedTeamIds[0])?.name||'Kies team'}</p><label>Naam<input value={newCompetition.name} onChange={e=>setNewCompetition({...newCompetition,name:e.target.value})} placeholder="Naam competitie of toernooi"/></label><label>Type<select value={newCompetition.type} onChange={e=>setNewCompetition({...newCompetition,type:e.target.value})}>{[['friendly','Oefenwedstrijden'],['tournament','Toernooi'],['cup','Beker'],['competition','Competitie'],['other','Overig']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button type="button" className="secondary orange-outline" disabled={busy||!year||!selectedTeamIds.length||!newCompetition.name.trim()} onClick={createCompetition}>Competitie aanmaken</button></div>}
+          {competitionError&&<p className="notice error" role="alert">{competitionError}</p>}
+        </section>}
+        <section className="activity-block"><h3>Locatie</h3>{locations.length>0&&<label>Opgeslagen locatie<select value={locations.find(l=>l.name===form.location_name&&l.address===(form.location_address||null))?.id||''} onChange={e=>{const l=locations.find(x=>String(x.id)===e.target.value);if(l)setForm(current=>({...current,location_name:l.name,location_address:l.address||''}))}}><option value="">Kies locatie of vul zelf in</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}<label>Locatie<input value={form.location_name} onChange={e=>updateForm('location_name',e.target.value)} placeholder="Bijv. Van der Aart Sportpark"/></label><label>Adres<input value={form.location_address} onChange={e=>updateForm('location_address',e.target.value)} placeholder="Straat, plaats"/></label></section>
+        {!event&&form.type==='training'&&<section className="activity-block"><label className="activity-choice"><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/><span>Training herhalen</span></label>{repeat&&<div className="activity-two-grid"><label>Herhaal elke<select value={repeatEvery} onChange={e=>setRepeatEvery(e.target.value)}>{[1,2,3,4].map(n=><option key={n} value={n}>{n} {n===1?'week':'weken'}</option>)}</select></label><label>Eindigt<input type="date" value={repeatUntil} min={form.date} onChange={e=>setRepeatUntil(e.target.value)}/></label></div>}</section>}
+        <button type="button" className="activity-disclosure" aria-expanded={descriptionOpen} onClick={()=>setDescriptionOpen(v=>!v)}>Omschrijving {descriptionOpen?'−':'+'}</button>
+        {descriptionOpen&&<label>Omschrijving<textarea rows="3" value={form.description} onChange={e=>updateForm('description',e.target.value)} placeholder="Aanvullende informatie"/></label>}
+        {event?.type==='game'&&<button type="button" className="secondary orange-outline" disabled={busy} onClick={async()=>{const next=event.status==='cancelled'?'scheduled':'cancelled';if(next==='cancelled'&&!window.confirm('Wedstrijd aflassen?'))return;setBusy(true);const {error}=await supabase.from('events').update({status:next,updated_at:new Date().toISOString()}).eq('id',event.id);setBusy(false);if(error)setError(error.message);else onSaved()}}>{event.status==='cancelled'?'Afgelasting terugdraaien':'Wedstrijd aflassen'}</button>}
+        {event&&<button type="button" className="secondary orange-outline" disabled={busy} onClick={remove}>{activityLabel} verwijderen</button>}
+      </div></div>
+      <footer className="activity-editor-footer">{error&&<div className="notice error" role="alert">{error}</div>}<div><span><strong>{selectedTeamIds.length} team(s) · {invitedCount} deelnemers</strong><small>{activityLabel}{form.date?' · '+formatShortDate(form.date+'T12:00:00'):''}</small></span><button type="button" className="primary" disabled={busy||!selectableTeams.length||competitionLoading&&form.type==='game'} onClick={save}>{busy?'Opslaan…':'Opslaan'}</button></div></footer>
+    </section>
+  </div>
 }
 
 export function AbsenceModal({ event, reason, setReason, busy, onCancel, onConfirm }) {
