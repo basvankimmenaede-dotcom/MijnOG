@@ -33,7 +33,7 @@ export function Dashboard({ session, profile, teams=[], events=[], messages=[], 
         </section>
       </div>
       <div className="og-home-side">
-        <section className="og-section"><SectionTitle title={teams.length>1?'Mijn teams':'Mijn team'}/><div className="og-list">{teams.length?teams.map(team=><button type="button" className="og-home-team-row" key={team.id} onClick={onTeam}><TeamThumb team={team}/><span><strong>{team.name}</strong><small>{capitalize(team.sport)} · {translateRole(team.member_role)}</small></span><Icon name="chevron"/></button>):<p className="og-empty">Nog geen team gekoppeld.</p>}</div></section>
+        <section className="og-section"><SectionTitle title={teams.length>1?'Mijn teams':'Mijn team'}/><div className="og-list">{teams.length?teams.map(team=><button type="button" className="og-home-team-row" key={team.id} onClick={()=>onTeam?.(team)}><TeamThumb team={team}/><span><strong>{team.name}</strong><small>{capitalize(team.sport)} · {translateRole(team.member_role)}</small></span><Icon name="chevron"/></button>):<p className="og-empty">Nog geen team gekoppeld.</p>}</div></section>
         <section className="og-section"><SectionTitle title="Teamberichten"/><div className="og-list">{messages.length?messages.slice(0,3).map(msg=><article key={msg.id} className="og-news-row"><Icon name={messageIcon(msg.kind)}/><div><strong>{msg.title}</strong><p>{msg.body}</p><small>{formatMessageDate(msg.created_at)}</small></div></article>):<p className="og-empty">Nog geen teamberichten.</p>}</div></section>
       </div>
     </div>

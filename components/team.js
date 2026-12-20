@@ -12,7 +12,7 @@ import { ImageCropModal } from './images'
 import { PlayerProfileModal } from './player-profile'
 import { EmptyState, Icon, ProfileAvatar, ScreenHeader, SectionTitle } from './ui'
 
-export function Team({ session, profile, teams, clubSeasons=[], competitions = [], profiles, memberships, gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], onSaved, onMessage }) {
+export function Team({ session, profile, teams, clubSeasons=[], competitions = [], profiles, memberships, gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], attendance = [], gameAttendance = [], trainingEvents = [], calendarEvents = [], onSaved, onMessage, onSelectedTeamChange }) {
   const [selectedTeam, setSelectedTeam] = useState(null)
   const [directoryTeams, setDirectoryTeams] = useState([])
   const [cropRequest, setCropRequest] = useState(null)
@@ -114,7 +114,7 @@ export function Team({ session, profile, teams, clubSeasons=[], competitions = [
   return <section className="og-team-page">
     <ScreenHeader title="Team" />
     <SectionTitle title={teams.length === 1 ? 'Mijn team' : 'Mijn teams'} />
-    {sortedOwnTeams.length ? <div className="team-grid">{sortedOwnTeams.map(team => <button className="team-card clickable-team" key={team.id} onClick={() => setSelectedTeam(team)}>
+    {sortedOwnTeams.length ? <div className="team-grid">{sortedOwnTeams.map(team => <button className="team-card clickable-team" key={team.id} onClick={() => { setSelectedTeam(team); onSelectedTeamChange?.(team) }}>
       <TeamThumb team={team} />
       <div><h2>{team.name}</h2><p>{capitalize(team.sport)} · {translateRole(team.member_role)}</p><small>Bekijk team</small></div>
       <Icon name="chevron" />

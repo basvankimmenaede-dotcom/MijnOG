@@ -19,7 +19,7 @@ import { SwingAnalyzerModal } from './swing'
 import { StaffPlanner, TrainingEditor } from './training'
 import { EmptyState, Icon, ProfileAvatar, ScreenHeader, SectionTitle } from './ui'
 
-export function CoachDashboard({ session, profile, teams, clubSeasons=[], competitions = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], trainingEvents = [], calendarEvents = [], attendance = [], gameAttendance = [], ownGameAttendance = {}, profiles = [], memberships = [], messages = [], playerRequests = [], playerCandidates = [], pushSubscriptions = [], ownAttendance = {}, onAttendance, attendanceBusy = false, clubLocations = [], transportEvents = [], transportResponses = [], onRefresh, onRefreshAttendance, onRefreshCompetitions, onMessage, swingAccess }) {
+export function CoachDashboard({ session, profile, teams, clubSeasons=[], competitions = [], gameStats = [], measurements = [], pitchingStats = [], playerCards = [], playerCardMetrics = [], trainingEvents = [], calendarEvents = [], attendance = [], gameAttendance = [], ownGameAttendance = {}, profiles = [], memberships = [], messages = [], playerRequests = [], playerCandidates = [], pushSubscriptions = [], ownAttendance = {}, onAttendance, attendanceBusy = false, clubLocations = [], transportEvents = [], transportResponses = [], onRefresh, onRefreshAttendance, onRefreshCompetitions, onMessage, swingAccess, onSelectedTeamChange }) {
   const ownCoachTeams = teams.filter(team => team.member_role === 'coach' || profile?.role === 'admin')
   const [selectedTeamId,setSelectedTeamId]=useSessionPreference(session?.user?.id,'coach-team',()=>String(ownCoachTeams[0]?.id||''))
   const [trainingEditorOpen, setTrainingEditorOpen] = useState(false)
@@ -51,6 +51,9 @@ export function CoachDashboard({ session, profile, teams, clubSeasons=[], compet
 
   const coachTeams = profile?.role === 'admin' ? allTeams : ownCoachTeams
   const selectedTeam = coachTeams.find(t => String(t.id) === String(selectedTeamId)) || coachTeams[0]
+  useEffect(() => {
+    if (selectedTeam) onSelectedTeamChange?.({id:selectedTeam.id,name:selectedTeam.name})
+  }, [selectedTeam?.id, selectedTeam?.name, onSelectedTeamChange])
   const teamId = Number(selectedTeam?.id || 0)
   const teamMemberRows = memberships.filter(m => Number(m.team_id) === teamId && m.member_role === 'player')
   const teamMemberIds = teamMemberRows.map(m => m.profile_id)
