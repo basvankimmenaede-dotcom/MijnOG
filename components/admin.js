@@ -4,6 +4,7 @@ import { DialogFocus } from './dialog-focus'
 
 import { useEffect, useState } from 'react'
 import { capitalize, formatSeasonRange, formatTravelMinutes } from '../lib/format'
+import { RightsPanel } from './team-operations'
 import { cleanPosition, cleanPositions, initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel, compareTeamMembers } from '../lib/people'
 import { supabase } from '../lib/supabase'
 import { Icon, PersonSearch, ProfileAvatar, SectionTitle, SettingsModal } from './ui'
@@ -68,7 +69,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
       supabase.from('seasons').select('*').order('starts_on', { ascending: false }),
       supabase.from('teams').select('id,name,sport,is_active,season_id,foys_match_text,seasons(name,is_active)').order('name'),
       supabase.from('profiles').select('id,first_name,last_name,username,jersey_number,role,avatar_url,primary_position,secondary_positions,throws_hand,bats_side,is_placeholder').order('first_name'),
-      supabase.from('team_members').select('id,team_id,profile_id,member_role,team_function'),
+      supabase.from('team_members').select('id,team_id,profile_id,member_role,team_function,og_permissions,specialist_weekdays,specialist_from,specialist_until,specialist_event_ids'),
       supabase.from('club_locations').select('*').order('name'),
       supabase.from('push_subscriptions').select('profile_id,enabled').eq('enabled', true),
       supabase.from('member_task_invitations').select('*,teams(id,name)').order('created_at',{ascending:false})
@@ -577,19 +578,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
                   </div>
                 )}
 
-                {view === 'roles' && (
-                  <div className="admin-block">
-                    <div className="invite-intro"><p className="eyebrow orange">STRUCTUUR</p><h3>Functie is niet hetzelfde als toegang</h3><p className="muted">Een teamfunctie bepaalt wat iemand binnen het team doet. Apprechten bepalen welke onderdelen van Mijn OG die persoon mag openen of beheren.</p></div>
-                    <div className="admin-list">
-                      <article className="admin-row"><div><strong>Coaching</strong><small>Hoofdcoach · Assistent-coach · Pitching coach · Catching coach</small></div><span className="active-badge">Coachrechten</span></article>
-                      <article className="admin-row"><div><strong>Teammanager</strong><small>Teamagenda, aanwezigheid en organisatie</small></div><span className="active-badge">Teamtoegang</span></article>
-                      <article className="admin-row"><div><strong>Fysiotherapeut</strong><small>Teamagenda · later eigen begeleiding/medisch dossier</small></div><span className="active-badge">Beperkt</span></article>
-                      <article className="admin-row"><div><strong>Mental coach</strong><small>Teamagenda · later afspraken en coaching op spelerskaart</small></div><span className="active-badge">Vertrouwelijk</span></article>
-                      <article className="admin-row"><div><strong>Overige teamstaf</strong><small>Strength & Conditioning · Video / Performance · Scorer</small></div><span className="active-badge">Instelbaar</span></article>
-                    </div>
-                    <div className="notice"><strong>Privacy spelerskaart</strong><br/>Begeleidingsitems worden later per item zichtbaar voor speelster + toegewezen mental coach, met coaching alleen wanneer dat expliciet is toegestaan.</div>
-                  </div>
-                )}
+                {view === 'roles' && <RightsPanel teams={teams} profiles={profiles} memberships={memberships} onChanged={loadAdminData}/>}
 
                 {view === 'locations' && (
                   <div className="admin-block">

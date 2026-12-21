@@ -1,4 +1,5 @@
 import webpush from 'web-push'
+import {hasTeamRight} from '../../../../lib/og-rights.mjs'
 import { createClient } from '@supabase/supabase-js'
 import { filterRecipientsByPreference } from '../../../../lib/notification-preferences'
 export const dynamic='force-dynamic'
@@ -10,8 +11,8 @@ export async function POST(request){
   const token=(request.headers.get('authorization')||'').replace(/^Bearer\s+/,''); const body=await request.json()
   const userClient=createClient(url,pub,{auth:{persistSession:false,autoRefreshToken:false}}); const {data:u}=await userClient.auth.getUser(token); if(!u?.user)return Response.json({error:'Niet ingelogd.'},{status:401})
   const service=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}})
-  const {data:profile}=await service.from('profiles').select('role').eq('id',u.user.id).single(); const {data:member}=await service.from('team_members').select('member_role').eq('profile_id',u.user.id).eq('team_id',body.teamId).maybeSingle()
-  if(profile?.role!=='admin'&&member?.member_role!=='coach')return Response.json({error:'Geen rechten.'},{status:403})
+  const {data:profile}=await service.from('profiles').select('role').eq('id',u.user.id).single(); const {data:member}=await service.from('team_members').select('member_role,team_function,og_permissions').eq('profile_id',u.user.id).eq('team_id',body.teamId).maybeSingle()
+  if(profile?.role!=='admin'&&!hasTeamRight(member,'messages'))return Response.json({error:'Geen rechten.'},{status:403})
   const {data:members}=await service.from('team_members').select('profile_id').eq('team_id',body.teamId); const ids=await filterRecipientsByPreference(service,(members||[]).map(m=>m.profile_id),'team_messages')
   const {data:subs}=ids.length?await service.from('push_subscriptions').select('*').in('profile_id',ids).eq('enabled',true):{data:[]}
   webpush.setVapidDetails(subject,vapidPublic,vapidPrivate); let sent=0

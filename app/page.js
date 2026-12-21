@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Agenda } from '../components/agenda'
 import { InviteSetup, Login, PasswordRecovery } from '../components/auth'
+import { TeamOperations } from '../components/team-operations'
+import { effectiveRights } from '../lib/og-rights.mjs'
 import { CoachDashboard } from '../components/coach'
 import { Dashboard } from '../components/dashboard'
 import { More, NotificationInbox } from '../components/more'
@@ -15,7 +17,7 @@ import { iconNameForTab } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { appNavigation, appTab, appTitle } from '../lib/ui-layout.mjs'
 
-const allTabs = ['Home', 'Agenda', 'Stats', 'Coach', 'Team', 'Meer']
+const allTabs = ['Home', 'Agenda', 'Stats', 'Coach', 'Beheer', 'Team', 'Meer']
 
 export default function HomePage() {
   const [session, setSession] = useState(null)
@@ -64,8 +66,9 @@ export default function HomePage() {
   const refreshQueueRef = useRef(Promise.resolve())
   const fullEventsLoadedRef = useRef(false)
   const isCoachUser = profile?.role === 'admin' || teams.some(team => team.member_role === 'coach')
-  const navTabs = appNavigation(isCoachUser)
-  const activeTab = appTab(requestedTab, isCoachUser)
+  const hasOperations=teams.some(t=>t.member_role!=='coach'&&(effectiveRights(t).length||t.specialist_weekdays?.length||t.specialist_event_ids?.length))
+  const navTabs = appNavigation(isCoachUser,hasOperations)
+  const activeTab = appTab(requestedTab, isCoachUser,hasOperations)
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -130,17 +133,17 @@ export default function HomePage() {
     // geladen wanneer de gebruiker de betreffende tab opent.
     const [profileResult, teamResult, calendarResult,seasonResult] = await Promise.all([
       timedQuery('BOOT profile', supabase.from('profiles').select('*').eq('id', userId).maybeSingle()),
-      timedQuery('BOOT own teams', supabase.from('team_members').select('member_role, teams(id, name, sport, season_id, is_active, team_photo_url, foys_match_text, seasons(name,is_active))').eq('profile_id', userId)),
+      timedQuery('BOOT own teams', supabase.from('team_members').select('member_role, team_function, og_permissions, specialist_weekdays, specialist_from, specialist_until, specialist_event_ids, teams(id, name, sport, season_id, is_active, team_photo_url, foys_match_text, seasons(name,is_active))').eq('profile_id', userId)),
       timedQuery('BOOT FOYS connection', supabase.from('calendar_connections').select('*').eq('profile_id', userId).eq('provider', 'foys').maybeSingle()),
       timedQuery('BOOT club seasons',supabase.from('seasons').select('id,name,is_active'))
     ])
 
     if(!seasonResult.error)setClubSeasons(seasonResult.data||[])
-    if(!teamResult.error)setOwnSeasonTeams((teamResult.data||[]).filter(row=>row.teams).map(row=>({...row.teams,member_role:row.member_role})))
+    if(!teamResult.error)setOwnSeasonTeams((teamResult.data||[]).filter(row=>row.teams).map(row=>({...row.teams,member_role:row.member_role,team_function:row.team_function,og_permissions:row.og_permissions,specialist_weekdays:row.specialist_weekdays,specialist_from:row.specialist_from,specialist_until:row.specialist_until,specialist_event_ids:row.specialist_event_ids})))
     if (profileResult.error) setMessage(`Profiel kon niet worden geladen: ${profileResult.error.message}`)
     else setProfile(profileResult.data)
     if (teamResult.error) setMessage(`Teamgegevens konden niet worden geladen: ${teamResult.error.message}`)
-    else setTeams((teamResult.data ?? []).filter(row => row.teams && row.teams.is_active !== false && row.teams.seasons?.is_active !== false).map(row => ({ ...row.teams, member_role: row.member_role })))
+    else setTeams((teamResult.data ?? []).filter(row => row.teams && row.teams.is_active !== false && row.teams.seasons?.is_active !== false).map(row => ({ ...row.teams, member_role:row.member_role,team_function:row.team_function,og_permissions:row.og_permissions,specialist_weekdays:row.specialist_weekdays,specialist_from:row.specialist_from,specialist_until:row.specialist_until,specialist_event_ids:row.specialist_event_ids })))
     if (calendarResult.error) { setMessage(`Agendakoppeling kon niet worden geladen: ${calendarResult.error.message}`); setCalendarConnection(null) }
     else setCalendarConnection(calendarResult.data)
 
@@ -247,6 +250,7 @@ export default function HomePage() {
       Home: ['attendance','gameAttendance','messages','transportEvents','transportResponses','playerRequests','playerCandidates','pushSubscriptions'],
       Agenda: ['attendance','gameAttendance','profiles','memberships','locations','transportEvents','transportResponses','playerRequests','playerCandidates','gameStats','highlights','competitions'],
       Stats: ['attendance','gameAttendance','gameStats','measurements','competitions'],
+      Beheer: ['attendance','gameAttendance','profiles','memberships','competitions','messages','transportEvents','transportResponses'],
       Coach: ['attendance','gameAttendance','profiles','memberships','locations','transportEvents','transportResponses','messages','playerRequests','playerCandidates','pushSubscriptions','gameStats','measurements','cards','cardMetrics','pitchingStats','highlights','competitions','swingAccess'],
       Team: ['attendance','gameAttendance','gameStats','measurements','cards','cardMetrics','pitchingStats','competitions'],
       Meer: ['attendance','gameAttendance','memberships','gameStats','measurements','cards','cardMetrics','pitchingStats','competitions']
@@ -448,6 +452,7 @@ export default function HomePage() {
         {activeTab === 'Home' && <Dashboard session={session} profile={profile} teams={teams} events={allEvents} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} onRefresh={refreshAppData} transportEvents={transportEvents} transportResponses={transportResponses} calendarConnection={calendarConnection} calendarState={calendarState} ownAttendance={ownAttendance} ownGameAttendance={ownGameAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onAgenda={() => navigate('Agenda')} onTeam={team => { setHeaderTeam(team); navigate('Team') }} onMore={() => navigate('Meer')} />}
         {activeTab === 'Agenda' && <Agenda events={allEvents} connection={calendarConnection} competitions={competitions} gameHighlights={gameHighlights} gameStats={playerGameStats} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} transportEvents={transportEvents} transportResponses={transportResponses} clubLocations={clubLocations} state={calendarState} profile={profile} teams={teams} attendance={attendance} visibleProfiles={visibleProfiles} memberships={allMemberships} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onGoMore={() => navigate('Meer')} />}
         {activeTab === 'Stats' && <Stats clubSeasons={clubSeasons} seasonTeams={ownSeasonTeams} profile={profile} teams={teams} competitions={competitions} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={visibleTrainingEvents} calendarEvents={calendarEvents} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} memberships={allMemberships} onPrepareProfile={()=>Promise.all(['memberships','cards','cardMetrics','pitchingStats'].map(key=>ensureData(key)))} onSaved={refreshAppData} />}
+        {activeTab === 'Beheer' && hasOperations && <TeamOperations session={session} profile={profile} teams={teams.filter(t=>t.member_role!=='coach')} events={[...trainingEvents,...calendarEvents]} competitions={competitions} profiles={visibleProfiles} memberships={allMemberships} attendance={attendance} gameAttendance={gameAttendance} messages={teamMessages} onRefresh={refreshAppData} onMessage={setMessage}/>}
         {activeTab === 'Coach' && isCoachUser && <CoachDashboard onSelectedTeamChange={setHeaderTeam} clubSeasons={clubSeasons} session={session} competitions={competitions} profile={profile} teams={teams} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} trainingEvents={trainingEvents} calendarEvents={calendarEvents} attendance={attendance} gameAttendance={gameAttendance} ownGameAttendance={ownGameAttendance} profiles={visibleProfiles} memberships={allMemberships} messages={teamMessages} playerRequests={playerRequests} playerCandidates={playerRequestCandidates} pushSubscriptions={pushSubscriptions} ownAttendance={ownAttendance} onAttendance={setAttendanceStatus} attendanceBusy={attendanceBusy} clubLocations={clubLocations} transportEvents={transportEvents} transportResponses={transportResponses} onRefresh={refreshAppData} onRefreshAttendance={refreshAttendance} onRefreshCompetitions={refreshCompetitions} onMessage={setMessage} swingAccess={swingAccess} />}
         {activeTab === 'Team' && <Team onSelectedTeamChange={setHeaderTeam} clubSeasons={clubSeasons} session={session} competitions={competitions} profile={profile} teams={teams} profiles={visibleProfiles} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} onSaved={refreshAppData} onMessage={setMessage} />}
         {activeTab === 'Meer' && <More session={session} competitions={competitions} profile={profile} teams={teams} calendar={calendarConnection} attendance={attendance} gameAttendance={gameAttendance} trainingEvents={trainingEvents} calendarEvents={calendarEvents} memberships={allMemberships} gameStats={playerGameStats} measurements={playerMeasurements} pitchingStats={playerPitchingStats} playerCards={playerCards} playerCardMetrics={playerCardMetrics} onSaved={refreshAppData} onMessage={setMessage} />}

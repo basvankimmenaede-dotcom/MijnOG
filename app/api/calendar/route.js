@@ -242,6 +242,7 @@ export async function GET(request) {
       const links = [...new Map(savedIds.map(row => [`${row.id}|${row.team_id}`, { event_id: row.id, team_id: Number(row.team_id) }])).values()]
       const { error: linkError } = await service.from('event_teams').upsert(links, { onConflict: 'event_id,team_id', ignoreDuplicates: true })
       if (linkError) throw linkError
+      for(const teamId of new Set(savedIds.map(row=>Number(row.team_id)))){const {error}=await service.rpc('og_refresh_meets',{p_team:teamId});if(error)throw error}
     }
 
     return NextResponse.json({

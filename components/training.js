@@ -10,6 +10,7 @@ import { eventTypeLabel, sortOgTeams } from '../lib/events'
 import { capitalize, combineDateTime, formatClock, formatLongDate, formatShortDate, formatTimeRange, normalizeMatchText, toDateInput, toTimeInput } from '../lib/format'
 import { initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel } from '../lib/people'
 import { supabase } from '../lib/supabase'
+import { hasTeamRight } from '../lib/og-rights.mjs'
 import { Icon, PersonSearch, SettingsModal } from './ui'
 
 export function TrainingEditor({ profile, teams, competitions = [], profiles, memberships, event, defaultTeamId, onCompetitionsChanged, onClose, onSaved }) {
@@ -18,6 +19,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [guestSearch, setGuestSearch] = useState('')
+  const [scope,setScope]=useState('one')
   const [repeat, setRepeat] = useState(false)
   const [repeatEvery, setRepeatEvery] = useState('1')
   const [repeatUntil, setRepeatUntil] = useState('')
@@ -55,7 +57,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
   }, [])
 
   const originalTeamIds=new Set((event?.teamIds?.length?event.teamIds:event?.teamId?[event.teamId]:[]).map(String))
-  const selectableTeams = sortOgTeams(directoryTeams.filter(team=>(originalTeamIds.has(String(team.id))||(team.is_active!==false&&team.seasons?.is_active!==false))&&(profile?.role==='admin'||teams.some(own=>Number(own.id)===Number(team.id)&&own.member_role==='coach'))))
+  const selectableTeams = sortOgTeams(directoryTeams.filter(team=>(originalTeamIds.has(String(team.id))||(team.is_active!==false&&team.seasons?.is_active!==false))&&(profile?.role==='admin'||teams.some(own=>Number(own.id)===Number(team.id)&&hasTeamRight(own,form.type)))))
 
   const selectedTeamMemberIds = new Set(memberships.filter(m => selectedTeamIds.includes(String(m.team_id))&&m.member_role==='player').map(m => m.profile_id))
   const teamPlayers = profiles.filter(person => selectedTeamMemberIds.has(person.id))
@@ -163,12 +165,20 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     const payload = { team_id:Number(selectedTeamIds[0]), type:form.type, competition_id:form.type==='game'?Number(competitionId):null, status:form.type==='game'?(event?.status||'scheduled'):'scheduled', audience_mode:form.type==='training'?audienceMode:'all', title:form.title.trim()||activityLabel, description:form.description.trim()||null, start_at:combineDateTime(form.date,form.start), end_at:form.end?combineDateTime(form.date,form.end):null, meet_at:form.meet?combineDateTime(form.date,form.meet):null, location_name:form.location_name.trim()||null, location_address:form.location_address.trim()||null, updated_at:new Date().toISOString() }
     try {
       let eventId = event?.id
-      if (eventId) {
+      if (eventId && event?.seriesId && scope!=='one') {
+        if (stableSnapshot([...selectedTeamIds].sort())!==stableSnapshot((event.teamIds||[event.teamId]).map(String).sort()) || stableSnapshot([...selectedGuests].sort())!==stableSnapshot([...(event.guestProfileIds||[])].sort()) || audienceMode!==event.audienceMode) throw Error('Wijzig deelnemers of teams per afzonderlijke training.')
+        if(!window.confirm(scope==='all'?'Alle trainingen in deze reeks aanpassen, ook eerdere trainingen?':'Deze en alle volgende trainingen aanpassen?')){setBusy(false);return}
+        const {error}=await supabase.rpc('og_edit_training_series',{p_id:eventId,p_scope:scope,p_patch:payload,p_cancel:false})
+        if(error)throw error
+      } else if (eventId) {
+        if (form.type==='game' && form.meet!==toTimeInput(event.meetAt)) payload.meet_override=true
         const { error } = await supabase.from('events').update(payload).eq('id',eventId)
         if (error) throw error
         await syncRelations(eventId)
         await syncStaff(eventId)
       } else {
+        if (form.type==='training'&&repeat&&repeatUntil) payload.training_series_id=crypto.randomUUID()
+        if(form.type==='game'&&form.meet)payload.meet_override=true
         const { data, error } = await supabase.from('events').insert({ ...payload, created_by:profile.id }).select('id').single()
         if (error) throw error
         eventId = data.id
@@ -184,7 +194,8 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
           const base = new Date(`${form.date}T12:00:00`)
           const until = new Date(`${repeatUntil}T23:59:59`)
           const copies = []
-          for (let d = new Date(base.getTime() + interval*7*86400000); d <= until && copies.length < 52; d = new Date(d.getTime() + interval*7*86400000)) {
+          const first = new Date(base); first.setDate(first.getDate()+interval*7)
+          for (let d = first; d <= until && copies.length < 52; d.setDate(d.getDate()+interval*7)) {
             const date = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
             copies.push({ ...payload, start_at:combineDateTime(date,form.start), end_at:form.end?combineDateTime(date,form.end):null, meet_at:form.meet?combineDateTime(date,form.meet):null, created_by:profile.id })
           }
@@ -198,12 +209,13 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
           }
         }
       }
+      if(form.type==='game'){for(const teamId of new Set([payload.team_id,event?.teamId].filter(Boolean))){const {error}=await supabase.rpc('og_refresh_team_meets',{p_team:teamId});if(error)throw error}}
       await onSaved(); setBusy(false)
     } catch (err) { setBusy(false); setError(err.message || 'Opslaan mislukt.') }
   }
   async function remove() {
-    if (!event?.id || !window.confirm(`${eventTypeLabel(event)} verwijderen?`)) return
-    setBusy(true); const {error} = await supabase.from('events').delete().eq('id',event.id); setBusy(false)
+    if (!event?.id || !window.confirm(event.type==='training'?'Geselecteerde training(en) aflassen? Aanwezigheid blijft bewaard.':`${eventTypeLabel(event)} verwijderen?`)) return
+    setBusy(true); const {error} = event.type==='training'?await supabase.rpc('og_edit_training_series',{p_id:event.id,p_scope:scope,p_patch:{},p_cancel:true}):await supabase.from('events').delete().eq('id',event.id); setBusy(false)
     if (error) setError(error.message); else onSaved()
   }
   function teamRow(team){const checked=selectedTeamIds.includes(String(team.id));const count=memberships.filter(m=>String(m.team_id)===String(team.id)&&m.member_role==='player').length;return <label className={'activity-choice'+(checked?' selected':'')} key={team.id}><input type="checkbox" checked={checked} onChange={()=>toggleTeam(team.id)}/><span>{team.name}<small>{capitalize(team.sport)} · {count} spelers</small></span></label>}
@@ -213,6 +225,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
       <header className="sheet-header"><span className="sheet-icon-spacer"/><div className="sheet-title-center"><p className="eyebrow orange">{event?'ACTIVITEIT BEHEREN':'NIEUWE ACTIVITEIT'}</p><h2>{event?activityLabel+' aanpassen':'Activiteit toevoegen'}</h2></div><button type="button" className="sheet-icon-button" disabled={busy} onClick={requestClose} aria-label="Sluiten"><Icon name="close"/></button></header>
       <div className="sheet-body"><div className="form-stack training-form activity-form">
         {!event&&<div className="activity-type-tabs" aria-label="Soort activiteit">{[['training','Training'],['game','Wedstrijd']].map(([value,label])=><button type="button" key={value} aria-pressed={form.type===value} className={form.type===value?'active':''} onClick={()=>changeType(value)}>{label}</button>)}</div>}
+        {event?.seriesId&&<section className="activity-block"><label>Wijzigingen toepassen op<select value={scope} onChange={e=>setScope(e.target.value)}><option value="one">Alleen deze training</option><option value="future">Deze en volgende trainingen</option><option value="all">Alle trainingen in de reeks</option></select></label></section>}
         <section className="activity-block"><h3>{activityLabel}gegevens</h3>
           <label>Titel<input value={form.title} onChange={e=>updateForm('title',e.target.value)}/></label>
           <label>Datum<input type="date" value={form.date} onChange={e=>updateForm('date',e.target.value)}/></label>
@@ -239,8 +252,8 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
         {!event&&form.type==='training'&&<section className="activity-block"><label className="activity-choice"><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/><span>Training herhalen</span></label>{repeat&&<div className="activity-two-grid"><label>Herhaal elke<select value={repeatEvery} onChange={e=>setRepeatEvery(e.target.value)}>{[1,2,3,4].map(n=><option key={n} value={n}>{n} {n===1?'week':'weken'}</option>)}</select></label><label>Eindigt<input type="date" value={repeatUntil} min={form.date} onChange={e=>setRepeatUntil(e.target.value)}/></label></div>}</section>}
         <button type="button" className="activity-disclosure" aria-expanded={descriptionOpen} onClick={()=>setDescriptionOpen(v=>!v)}>Omschrijving {descriptionOpen?'−':'+'}</button>
         {descriptionOpen&&<label>Omschrijving<textarea rows="3" value={form.description} onChange={e=>updateForm('description',e.target.value)} placeholder="Aanvullende informatie"/></label>}
-        {event?.type==='game'&&<button type="button" className="secondary orange-outline" disabled={busy} onClick={async()=>{const next=event.status==='cancelled'?'scheduled':'cancelled';if(next==='cancelled'&&!window.confirm('Wedstrijd aflassen?'))return;setBusy(true);const {error}=await supabase.from('events').update({status:next,updated_at:new Date().toISOString()}).eq('id',event.id);setBusy(false);if(error)setError(error.message);else onSaved()}}>{event.status==='cancelled'?'Afgelasting terugdraaien':'Wedstrijd aflassen'}</button>}
-        {event&&<button type="button" className="secondary orange-outline" disabled={busy} onClick={remove}>{activityLabel} verwijderen</button>}
+        {event?.type==='game'&&<button type="button" className="secondary orange-outline" disabled={busy} onClick={async()=>{const next=event.status==='cancelled'?'scheduled':'cancelled';if(next==='cancelled'&&!window.confirm('Wedstrijd aflassen?'))return;setBusy(true);const {error}=await supabase.from('events').update({status:next,updated_at:new Date().toISOString()}).eq('id',event.id);if(!error){const {error:refreshError}=await supabase.rpc('og_refresh_team_meets',{p_team:event.teamId});if(refreshError){setBusy(false);setError(refreshError.message);return}}setBusy(false);if(error)setError(error.message);else onSaved()}}>{event.status==='cancelled'?'Afgelasting terugdraaien':'Wedstrijd aflassen'}</button>}
+        {event&&<button type="button" className="secondary orange-outline" disabled={busy} onClick={remove}>{event.type==='training'?'Training(en) aflassen':activityLabel+' verwijderen'}</button>}
       </div></div>
       <footer className="activity-editor-footer">{error&&<div className="notice error" role="alert">{error}</div>}<div><span><strong>{selectedTeamIds.length} team(s) · {invitedCount} deelnemers</strong><small>{activityLabel}{form.date?' · '+formatShortDate(form.date+'T12:00:00'):''}</small></span><button type="button" className="primary" disabled={busy||!selectableTeams.length||competitionLoading&&form.type==='game'} onClick={save}>{busy?'Opslaan…':'Opslaan'}</button></div></footer>
     </section>
