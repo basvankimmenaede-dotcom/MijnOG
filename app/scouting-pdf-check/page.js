@@ -1,0 +1,10 @@
+'use client'
+import {useState} from 'react'
+import {createScoutingPdf,ScoutingPdfPreview} from '../boxscore/scouting-pdf'
+import {scoutingCardCss} from '../boxscore/scouting-card-style'
+const card=n=>'<article class="sheet"><header><div><div class="eyebrow">OPPONENT SCOUTING</div><h1>Testspeelster '+n+'</h1><p>Fictieve testgegevens · geen persoonsgegevens</p></div><aside><small>ACTUELE VORM</small><h2>Goed</h2><b>Voorbeeld</b><p>3 H / 10 AB</p></aside></header><div class="section-title"><b>01 PRESTATIENIVEAU & ONTWIKKELING</b></div><table><thead><tr><th>Statistiek</th><th>2026</th><th>2027</th></tr></thead><tbody><tr><td>AVG</td><td>.300</td><td>.350</td></tr><tr><td>OBP</td><td>.400</td><td>.450</td></tr></tbody></table><div class="section-title"><b>02 PITCHING & CONTACT</b></div><div class="two maps"><div class="mapbox"><div class="heatmap"><b>Pitch map</b><svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="#ff7620"/><circle cx="50" cy="50" r="15" fill="#fff"/><text x="50" y="54" text-anchor="middle" fill="#111" font-size="12">5</text></svg></div></div><div class="mapbox spraybox"><div class="spray"><div class="spraytitle">Spray chart</div><svg width="100%" height="90" viewBox="0 0 100 80"><path d="M50 75L5 10Q50 -10 95 10Z" fill="#428a52" stroke="white"/><circle cx="50" cy="25" r="5" fill="#ff7620"/></svg></div></div></div></article>'
+export default function PdfCheck(){
+ const [result,setResult]=useState(null),[status,setStatus]=useState('')
+ const run=async()=>{try{setStatus('Genereren');const r=await createScoutingPdf([card(1),card(2)],scoutingCardCss,{onProgress:(d,t)=>setStatus(d+'/'+t)});setResult(r);setStatus(r.pages.length+' pagina’s · '+r.blob.size+' bytes')}catch(e){setStatus(e.message)}}
+ return <main style={{padding:24}}><h1>Scouting PDF — testgegevens</h1><button className="primary" type="button" onClick={run}>Genereer test-PDF</button><p role="status">{status}</p>{result&&<ScoutingPdfPreview result={result} onClose={()=>setResult(null)}/>}</main>
+}
