@@ -192,15 +192,17 @@ export function AdminPanel({ session, onMessage, onChanged }) {
     e.preventDefault();if(!passwordPerson)return
     setPasswordFeedback('')
     if(passwordForm.password.length<8)return setPasswordFeedback('Gebruik minimaal 8 tekens.')
+    if(new TextEncoder().encode(passwordForm.password).length>72)return setPasswordFeedback('Gebruik maximaal 72 bytes voor je wachtwoord.')
     if(passwordForm.password!==passwordForm.confirm)return setPasswordFeedback('De wachtwoorden zijn niet gelijk.')
     setBusy(true)
     try{
-      const response=await fetch('/api/admin/change-password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({profile_id:passwordPerson.id,password:passwordForm.password})})
+      const response=await fetch('/api/admin/change-password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({profile_id:passwordPerson.id,password:passwordForm.password,activate_placeholder:passwordPerson.is_placeholder===true,expected_username:passwordPerson.username||null})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error||'Wachtwoord wijzigen mislukt.')
       const changedName=personName(passwordPerson)
       setPasswordPerson(null);setPasswordForm({password:'',confirm:''})
-      setDirectoryFeedback(`Wachtwoord van ${changedName} gewijzigd ✓`)
+      await Promise.all([loadDirectoryMembers(),loadAdminData()]);onChanged?.()
+      setDirectoryFeedback(payload.activated?`Inlogaccount van ${changedName} geactiveerd ✓`:`Wachtwoord van ${changedName} gewijzigd ✓`)
     }catch(error){setPasswordFeedback(error.message)}
     setBusy(false)
   }
@@ -616,8 +618,8 @@ export function AdminPanel({ session, onMessage, onChanged }) {
                     {directoryLoading?<div className="subtle-loading">Ledenlijst laden…</div>:<div className="member-directory-list">
                       {visibleDirectoryMembers.map(person=>{const age=memberAge(person.date_of_birth);const positions=cleanPositions([person.primary_position,...(person.secondary_positions||[])]).join(', ');return <article className="directory-member-card" key={person.id}>
                         <div className="directory-member-head"><span className="member-avatar">{initials(person)}</span><div><strong>{personName(person)}</strong><small>{age!=null?`${age} jaar`:'Leeftijd niet ingevuld'}{person.jersey_number?` · #${person.jersey_number}`:''}</small></div></div>
-                        <dl className="directory-member-data"><div><dt>Posities</dt><dd>{positions||'Niet ingevuld'}</dd></div><div><dt>Gebruikersnaam</dt><dd>{person.username?`@${person.username}`:'Niet ingesteld'}</dd></div><div className="directory-email"><dt>E-mailadres</dt><dd>{person.email||'Geen e-mailadres'}</dd></div></dl>
-                        <div className="directory-member-actions"><button className="mini-action" type="button" onClick={()=>openDirectoryEditor(person)}>Bewerken</button><button className="mini-action" type="button" disabled={busy||person.is_placeholder} onClick={()=>openPasswordEditor(person)}>{person.is_placeholder?'Geen account':'Wachtwoord wijzigen'}</button><button className="mini-action reset" type="button" disabled={busy||!person.email} onClick={()=>sendMemberReset(person)}>{person.email?'Resetmail sturen':'Geen resetmail'}</button></div>
+                        <dl className="directory-member-data"><div><dt>Posities</dt><dd>{positions||'Niet ingevuld'}</dd></div><div><dt>Gebruikersnaam</dt><dd>{person.username?`@${person.username}`:'Niet ingesteld'}</dd></div><div className="directory-email"><dt>E-mailadres</dt><dd>{person.email||'Geen e-mailadres'}</dd></div><div><dt>Inlogaccount</dt><dd>{!person.has_auth_account?'Koppeling ontbreekt':person.is_placeholder?(person.username?'Wachtwoord instellen':'Gebruikersnaam instellen'):'Gekoppeld'}</dd></div></dl>
+                        <div className="directory-member-actions"><button className="mini-action" type="button" onClick={()=>openDirectoryEditor(person)}>Bewerken</button><button className="mini-action" type="button" disabled={busy||!person.has_auth_account} onClick={()=>person.is_placeholder&&!person.username?openDirectoryEditor(person):openPasswordEditor(person)}>{!person.has_auth_account?'Geen accountkoppeling':person.is_placeholder?(person.username?'Wachtwoord instellen':'Gebruikersnaam instellen'):'Wachtwoord wijzigen'}</button><button className="mini-action reset" type="button" disabled={busy||!person.email} onClick={()=>sendMemberReset(person)}>{person.email?'Resetmail sturen':'Geen resetmail'}</button></div>
                       </article>})}
                       {!visibleDirectoryMembers.length&&<div className="admin-empty">Geen leden gevonden.</div>}
                     </div>}
@@ -695,15 +697,16 @@ export function AdminPanel({ session, onMessage, onChanged }) {
         <div className="admin-form-grid"><label>Geboortedatum<input type="date" value={directoryForm.date_of_birth} onChange={e=>setDirectoryForm({...directoryForm,date_of_birth:e.target.value})}/></label><label>Rugnummer<input value={directoryForm.jersey_number} onChange={e=>setDirectoryForm({...directoryForm,jersey_number:e.target.value})}/></label></div>
         <div className="admin-form-grid"><label>Primaire positie<input value={directoryForm.primary_position} onChange={e=>setDirectoryForm({...directoryForm,primary_position:e.target.value})} placeholder="Bijv. SS"/></label><label>Andere posities<input value={directoryForm.secondary_positions} onChange={e=>setDirectoryForm({...directoryForm,secondary_positions:e.target.value})} placeholder="2B, 3B"/></label></div>
         <label>Gebruikersnaam<input value={directoryForm.username} onChange={e=>setDirectoryForm({...directoryForm,username:e.target.value.toLowerCase().replace(/\s+/g,'')})} minLength="3" maxLength="30" pattern="[a-z0-9._-]+"/></label>
-        <label>E-mailadres<input type="email" value={directoryForm.email} onChange={e=>setDirectoryForm({...directoryForm,email:e.target.value})} disabled={editingDirectoryMember.is_placeholder} placeholder="naam@email.nl"/><small className="field-help">{editingDirectoryMember.is_placeholder?'Deze persoon heeft nog geen gekoppeld account. Gebruik eerst Account koppelen.':'Wijzigen past ook het inlog-e-mailadres van dit lid aan.'}</small></label>
+        <label>E-mailadres<input type="email" value={directoryForm.email} onChange={e=>setDirectoryForm({...directoryForm,email:e.target.value})} disabled={editingDirectoryMember.is_placeholder} placeholder="naam@email.nl"/><small className="field-help">{editingDirectoryMember.is_placeholder?'Voorlopig profiel. Stel een gebruikersnaam en wachtwoord in om inloggen mogelijk te maken, of koppel een e-mailadres via Teamindeling.':'Wijzigen past ook het inlog-e-mailadres van dit lid aan.'}</small></label>
         {directoryFeedback&&<div className="push-feedback">{directoryFeedback}</div>}<button className="primary" disabled={busy}>{busy?'Opslaan…':'Lidgegevens opslaan'}</button>
       </form></SettingsModal>}
-      {passwordPerson&&<SettingsModal title="Wachtwoord wijzigen" onClose={()=>{setPasswordPerson(null);setPasswordForm({password:'',confirm:''});setPasswordFeedback('')}}><form className="form-stack password-admin-form" onSubmit={changeMemberPassword}>
+      {passwordPerson&&<SettingsModal title={passwordPerson.is_placeholder?"Wachtwoord instellen":"Wachtwoord wijzigen"} busy={busy} onClose={()=>{setPasswordPerson(null);setPasswordForm({password:'',confirm:''});setPasswordFeedback('')}}><form className="form-stack password-admin-form" onSubmit={changeMemberPassword}>
         <p className="settings-modal-intro">Stel een nieuw wachtwoord in voor <strong>{personName(passwordPerson)}</strong>. Het huidige wachtwoord is privé en kan ook door een beheerder niet worden bekeken.</p>
+        {passwordPerson.is_placeholder&&<p className="notice">Na opslaan kan deze speelster inloggen met <strong>@{passwordPerson.username}</strong> en het nieuwe wachtwoord. Het bestaande profiel en alle teamgegevens blijven behouden.</p>}
         <label>Nieuw wachtwoord<input type="password" value={passwordForm.password} onChange={e=>setPasswordForm({...passwordForm,password:e.target.value})} autoComplete="new-password" minLength="8" maxLength="72" required/><small className="field-help">Minimaal 8 tekens.</small></label>
         <label>Herhaal nieuw wachtwoord<input type="password" value={passwordForm.confirm} onChange={e=>setPasswordForm({...passwordForm,confirm:e.target.value})} autoComplete="new-password" minLength="8" maxLength="72" required/></label>
         {passwordFeedback&&<div className="push-feedback" role="alert">{passwordFeedback}</div>}
-        <button className="primary" disabled={busy}>{busy?'Wijzigen…':'Nieuw wachtwoord opslaan'}</button>
+        <button className="primary" disabled={busy}>{busy?'Opslaan…':passwordPerson.is_placeholder?'Account activeren en wachtwoord opslaan':'Nieuw wachtwoord opslaan'}</button>
       </form></SettingsModal>}
     </>
   )

@@ -17,19 +17,30 @@ async function adminContext(request) {
   return {service}
 }
 
+async function listAllAuthUsers(service){
+  const users=[]
+  const perPage=1000
+  for(let page=1;;page++){
+    const {data,error}=await service.auth.admin.listUsers({page,perPage})
+    if(error)throw new Error('Inlogaccounts controleren mislukt.')
+    const batch=data?.users||[]
+    users.push(...batch)
+    if(batch.length<perPage)return users
+  }
+}
+
 export async function GET(request) {
   try {
     const context=await adminContext(request)
     if(context.error) return context.error
     const {service}=context
-    const [{data:profiles,error:profileError},{data:authData,error:authError}]=await Promise.all([
+    const [{data:profiles,error:profileError},authUsers]=await Promise.all([
       service.from('profiles').select('id,first_name,last_name,username,jersey_number,primary_position,secondary_positions,date_of_birth,is_placeholder,role').order('first_name'),
-      service.auth.admin.listUsers({page:1,perPage:1000})
+      listAllAuthUsers(service)
     ])
     if(profileError) return Response.json({error:profileError.message},{status:500})
-    if(authError) return Response.json({error:authError.message},{status:500})
-    const emails=new Map((authData?.users||[]).map(user=>[user.id,String(user.email||'').endsWith('.mijn-og.invalid')?'':user.email||'']))
-    return Response.json({members:(profiles||[]).map(profile=>({...profile,email:profile.is_placeholder?'':emails.get(profile.id)||''}))})
+    const emails=new Map(authUsers.map(user=>[user.id,String(user.email||'').endsWith('.mijn-og.invalid')?'':user.email||'']))
+    return Response.json({members:(profiles||[]).map(profile=>({...profile,has_auth_account:emails.has(profile.id),email:profile.is_placeholder?'':emails.get(profile.id)||''}))})
   } catch(error) {
     return Response.json({error:error?.message||'Ledenlijst laden mislukt.'},{status:500})
   }
