@@ -38,7 +38,7 @@ export function EventAttendanceRoster({event,revision='',busy=false,previewProfi
         <h4><span className="og-roster-symbol" aria-hidden="true">{group.symbol}</span>{group.label}<span className="og-roster-group-count">{groups[group.key].length}</span></h4>
         {groups[group.key].length?<ul>{groups[group.key].map(person=><li key={person.profile_id}><span>{personName(person)}{person.status==='late'&&<small className="og-roster-status-detail"> · Te laat</small>}{person.status==='injured'&&<small className="og-roster-status-detail"> · Geblesseerd</small>}</span>{person.absence_reason&&<small className="og-roster-reason"><Icon name="lock"/><span>{person.absence_reason}</span></small>}</li>)}</ul>:<p className="og-roster-empty">Niemand</p>}
       </section>)}</div>}
-      {hasReasons&&<p className="og-roster-privacy"><Icon name="lock"/> Afmeldredenen zijn alleen zichtbaar voor coaches en beheerders.</p>}
+      {hasReasons&&<p className="og-roster-privacy"><Icon name="lock"/> Afmeldredenen zijn alleen zichtbaar voor bevoegde teambeheerders.</p>}
     </>}
   </section>
 }

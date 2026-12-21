@@ -214,7 +214,7 @@ export default function HomePage() {
       switch (key) {
         case 'attendance': result = await timedQuery('LAZY attendance', supabase.from('attendance').select('*')); if (!result.error) setAttendance(result.data ?? []); break
         case 'profiles': result = await timedQuery('LAZY profiles', supabase.from('profiles').select('id, first_name, last_name, jersey_number, role, avatar_url, primary_position, secondary_positions, throws_hand, bats_side, is_placeholder')); if (!result.error) setVisibleProfiles(result.data ?? []); break
-        case 'memberships': result = await timedQuery('LAZY memberships', supabase.from('team_members').select('id,team_id,profile_id,member_role,team_function')); if (!result.error) setAllMemberships(result.data ?? []); break
+        case 'memberships': result = await timedQuery('LAZY memberships', supabase.from('team_members').select('id,team_id,profile_id,member_role,team_function,specialist_only,specialist_weekdays,specialist_from,specialist_until,specialist_event_ids')); if (!result.error) setAllMemberships(result.data ?? []); break
         case 'locations': result = await timedQuery('LAZY locations', supabase.from('club_locations').select('*').eq('is_active', true).order('name')); if (!result.error) setClubLocations(result.data ?? []); break
         case 'transportEvents': result = await timedQuery('LAZY transport events', supabase.from('transport_events').select('*')); if (!result.error) setTransportEvents(result.data ?? []); break
         case 'transportResponses': result = await timedQuery('LAZY transport responses', supabase.from('transport_responses').select('*')); if (!result.error) setTransportResponses(result.data ?? []); break

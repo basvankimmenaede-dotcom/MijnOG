@@ -2,6 +2,7 @@
 
 import { useSessionPreference } from './use-session-preference'
 
+import {attendanceParticipantIds} from '../lib/attendance-roster.mjs'
 import { ActivityRow } from './activity-row'
 
 import { useEffect, useState } from 'react'
@@ -66,10 +67,9 @@ export function CoachDashboard({ delegated=false, session, profile, teams, clubS
   const teamMemberIds = teamMemberRows.map(m => m.profile_id)
   const teamPlayers = teamMemberIds.map(id => profiles.find(p => p.id === id)).filter(Boolean)
   function attendancePlayersForEvent(ev) {
-    const baseIds = ev?.audienceMode === 'selected'
-      ? [...(ev?.guestProfileIds || [])]
-      : [...teamMemberIds, ...(ev?.guestProfileIds || [])]
     const eventKeys = eventKeyCandidates(ev)
+    const responded=(ev.type==='game'?gameAttendance.filter(r=>eventKeys.includes(r.event_key)):attendance.filter(r=>String(r.event_id)===String(ev.id))).map(r=>r.profile_id)
+    const baseIds=attendanceParticipantIds(ev,memberships,teamId,responded)
     const requestIds = playerRequests.filter(r => Number(r.requesting_team_id) === teamId && eventKeys.includes(r.event_key)).map(r => Number(r.id))
     const confirmedGuestIds = playerCandidates.filter(c => requestIds.includes(Number(c.request_id)) && c.response === 'confirmed').map(c => c.profile_id)
     return [...new Set([...baseIds, ...confirmedGuestIds])].map(id => profiles.find(p => p.id === id)).filter(Boolean)

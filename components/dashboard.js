@@ -1,6 +1,6 @@
 'use client'
 
-import { findTransportEvent, getTransportSummary, ownGameAttendanceForEvent } from '../lib/events'
+import { findTransportEvent, getTransportSummary, transportStatusLabel, ownGameAttendanceForEvent } from '../lib/events'
 import { capitalize, formatMessageDate, messageIcon } from '../lib/format'
 import { translateRole } from '../lib/people'
 import { AttendanceButtons } from './attendance'
@@ -43,5 +43,5 @@ export function Dashboard({ session, profile, teams=[], events=[], messages=[], 
 
 export function CompactEvent({event,transportEvent,responses=[],status,onOpen}){
   const summary=event.type==='game'&&transportEvent?getTransportSummary(transportEvent,responses):null
-  return <ActivityRow event={event} onOpen={onOpen} showMeet={false}><AttendanceStatus status={status} cancelled={event.status==='cancelled'}/>{summary&&<small>{summary.shortage>0?summary.shortage+' plekken nodig':'Vervoer geregeld'}</small>}</ActivityRow>
+  return <ActivityRow event={event} onOpen={onOpen} showMeet={false}><AttendanceStatus status={status} cancelled={event.status==='cancelled'}/>{summary&&<small>{transportStatusLabel(transportEvent,responses)}</small>}</ActivityRow>
 }

@@ -4,7 +4,7 @@ import { DialogFocus } from './dialog-focus'
 
 import { ActivityRow, AttendanceStatus } from './activity-row'
 import { EventAttendanceRoster, ActivityHeaderActions, ActivityExtraActions } from './event-attendance-roster'
-import { rosterRevision } from '../lib/attendance-roster.mjs'
+import { rosterRevision,attendanceParticipantIds } from '../lib/attendance-roster.mjs'
 import {useSessionPreference} from './use-session-preference'
 import {validPreference} from '../lib/ui-layout.mjs'
 
@@ -76,9 +76,9 @@ export function Agenda({ events, connection, competitions = [], gameHighlights =
   function attendancePlayersForEvent(event, team) {
     if(!team)return []
     const teamId=Number(team.id)
-    const teamMemberIds=memberships.filter(m=>Number(m.team_id)===teamId&&m.member_role==='player').map(m=>m.profile_id)
-    const baseIds=event?.audienceMode==='selected' ? [...(event?.guestProfileIds||[])] : [...teamMemberIds,...(event?.guestProfileIds||[])]
     const eventKeys=eventKeyCandidates(event)
+    const responded=(event.type==='game'?gameAttendance.filter(r=>eventKeys.includes(r.event_key)):attendance.filter(r=>String(r.event_id)===String(event.id))).map(r=>r.profile_id)
+    const baseIds=attendanceParticipantIds(event,memberships,teamId,responded)
     const requestIds=playerRequests.filter(r=>Number(r.requesting_team_id)===teamId&&eventKeys.includes(r.event_key)).map(r=>Number(r.id))
     const confirmedGuestIds=playerCandidates.filter(c=>requestIds.includes(Number(c.request_id))&&c.response==='confirmed').map(c=>c.profile_id)
     return [...new Set([...baseIds,...confirmedGuestIds])].map(id=>visibleProfiles.find(p=>p.id===id)).filter(Boolean)
@@ -110,7 +110,7 @@ export function AgendaEventCard({ event, current, onAttendance, busy, showCoachS
   return <ActivityRow event={event} onOpen={onDetails}>
       {event.type==='training'&&<EventAudience event={event} compact/>}
       {played?<small>{[highlight?.score_text,highlight?'Highlight ✓':null,hasStats?'Stats ✓':null].filter(Boolean).join(' · ')||'Afgelopen activiteit'}</small>:<AttendanceStatus status={current?.status} cancelled={event.status==='cancelled'}/>}
-      {!played&&transport&&<small>{transport.shortage>0?transport.shortage+' plekken nodig':'Vervoer geregeld'}</small>}
+      {!played&&transport&&<small>{transportStatusLabel(transportEvent,transportResponses)}</small>}
       {coachSummary&&<small>{coachSummary}</small>}
     </ActivityRow>
 }
@@ -135,12 +135,13 @@ export function ActivityDetailModal({ event, competitions = [], profile, teams, 
   return <div className="modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) onClose() }}><section className="detail-modal og-event-detail" role="dialog" aria-modal="true" aria-label={event.title}><DialogFocus onClose={onClose}/><header className="detail-modal-header"><div><p className="eyebrow orange">{eventTypeLabel(event).toUpperCase()}</p><h2>{event.title}</h2></div><ActivityHeaderActions onEdit={onEdit} onClose={onClose}/></header><div className="detail-modal-body"><div className="detail-meta-grid"><div><Icon name="calendar"/><span>{formatLongDate(event.start)}</span></div><div><Icon name="clock"/><span>{formatTimeRange(event.start,event.end)}</span></div>{event.meetAt && <div><Icon name="people"/><span>Verzamelen {formatClock(event.meetAt)}</span></div>}{event.location && <div><Icon name="pin"/><span>{event.location}{event.locationAddress && event.locationAddress !== event.location ? ` · ${event.locationAddress}` : ''}</span></div>}</div>{event.type==='game'&&<div className="game-competition-badge">{event.competitionName || competitions.find(c=>Number(c.id)===Number(event.competitionId))?.name || (event.source==='foys'?`KNBSB Seizoen ${new Date(event.start).getFullYear()}`:'Geen competitie gekoppeld')}</div>}{event.type==='game'&&event.status==='cancelled'&&<div className="notice error"><strong>Afgelast</strong> · Deze wedstrijd telt niet mee als gespeelde wedstrijd.</div>}{event.type==='game'&&event.status!=='cancelled'&&event.homeScore!=null&&event.awayScore!=null&&<div className="game-competition-badge">Uitslag: {event.homeScore} – {event.awayScore}</div>}
     {event.description&&<p className="detail-description">{event.description}</p>}
     {!isPast&&event.status!=='cancelled'&&onAttendance&&<div className="og-own-rsvp"><h3>Jouw reactie</h3><AttendanceButtons current={current?.status} onSelect={status=>onAttendance(event,status)} busy={attendanceBusy} compact/></div>}
+    {event.type==='game'&&(!isPast||transportEvent)&&<div className="og-event-transport"><button type="button" className="og-extra-row" onClick={()=>setTransportOpen(true)}><Icon name="car"/><span><strong>Vervoer</strong><small>{transportEvent?transportStatusLabel(transportEvent,transportResponses):'Vervoer instellen of bekijken'}</small></span><Icon name="chevron"/></button></div>}
     <EventAttendanceRoster event={event} revision={rosterRevision(gameAttendance.filter(row=>eventKeyCandidates(event).includes(row.event_key)))} busy={attendanceBusy} onManage={onManageAttendance}/>
     {isPast&&event.type==='game'&&<section className="played-game-block"><p className="eyebrow orange">WEDSTRIJDARCHIEF</p>{highlight?<><div className="played-score">{highlight.score_text||'Gespeeld'}</div><h3>{highlight.title||'Highlight'}</h3><p>{highlight.body}</p></>:<p className="muted">Er is nog geen highlight geschreven.</p>}{ownStat&&<div className="own-game-stat"><strong>Jouw stats</strong><span>{ownStat.h||0} H · {ownStat.rbi||0} RBI · {ownStat.sb||0} SB</span></div>}{canPost&&<div className="og-roster-actions"><button type="button" className="og-small-action" onClick={()=>setHighlightOpen(true)}>{highlight?'Highlight aanpassen':'Highlight schrijven'}</button><button type="button" className="og-small-action" onClick={()=>setStatsOpen(true)}>Stats invoeren</button></div>}</section>}
     <ActivityExtraActions>
       {onMeet&&<button type="button" className="og-extra-row" onClick={onMeet}><Icon name="clock"/><span><strong>Verzameltijd aanpassen</strong><small>Deze wedstrijd</small></span><Icon name="chevron"/></button>}
       {lineupTeams.length>0&&<button type="button" className="og-extra-row" onClick={()=>{if(lineupTeams.length===1){setLineupTeamChoice(lineupTeams[0]);setLineupOpen(true)}else setLineupTeamChoice('choose')}}><Icon name="people"/><span><strong>Line-up maken</strong><small>Opstelling & slagvolgorde</small></span><Icon name="chevron"/></button>}
-      {!isPast&&<button type="button" className="og-extra-row" onClick={()=>setTransportOpen(true)}><Icon name="car"/><span><strong>Vervoer</strong><small>{transportEvent?transportStatusLabel(transportEvent,transportResponses):'Bekijk wie rijdt en wie mee moet'}</small></span><Icon name="chevron"/></button>}
+      
       {event.location&&!isPast&&<LocationTravelCard location={null} fallbackDestination={event.locationAddress||event.location}/>}
       <ShareWhatsAppButton event={event}/>
     </ActivityExtraActions>
