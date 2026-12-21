@@ -1,4 +1,5 @@
 import webpush from 'web-push'
+import {hasTeamRight} from '../../../../lib/og-rights.mjs'
 import { createClient } from '@supabase/supabase-js'
 import { filterRecipientsByPreference } from '../../../../lib/notification-preferences'
 
@@ -24,11 +25,13 @@ export async function POST(request) {
     const { data: requestRow } = await service.from('player_requests').select('requesting_team_id,target_team_id').eq('id', body.requestId).maybeSingle()
     if (!requestRow) return Response.json({ error: 'Verzoek niet gevonden.' }, { status: 404 })
     const { data: profile } = await service.from('profiles').select('role').eq('id', userData.user.id).single()
-    const { data: requestingMembership } = await service.from('team_members').select('member_role').eq('profile_id', userData.user.id).eq('team_id', requestRow.requesting_team_id).maybeSingle()
-    const { data: targetMembership } = await service.from('team_members').select('member_role').eq('profile_id', userData.user.id).eq('team_id', requestRow.target_team_id).maybeSingle()
-    if (profile?.role !== 'admin' && requestingMembership?.member_role !== 'coach' && targetMembership?.member_role !== 'coach') return Response.json({ error: 'Geen rechten.' }, { status: 403 })
+    const { data: requestingMembership } = await service.from('team_members').select('member_role,team_function,og_permissions,specialist_only').eq('profile_id', userData.user.id).eq('team_id', requestRow.requesting_team_id).maybeSingle()
+    const { data: targetMembership } = await service.from('team_members').select('member_role,team_function,og_permissions,specialist_only').eq('profile_id', userData.user.id).eq('team_id', requestRow.target_team_id).maybeSingle()
+    if (profile?.role !== 'admin' && !hasTeamRight(requestingMembership,'invallers') && !hasTeamRight(targetMembership,'invallers')) return Response.json({ error: 'Geen rechten.' }, { status: 403 })
 
-    const ids = await filterRecipientsByPreference(service,body.profileIds || [],'substitute_requests')
+    const {data:eligible}=await service.from('player_request_candidates').select('profile_id').eq('request_id',body.requestId)
+    const allowed=new Set((eligible||[]).map(r=>r.profile_id))
+    const ids = await filterRecipientsByPreference(service,(body.profileIds||[]).filter(id=>allowed.has(id)),'substitute_requests')
     const { data: subscriptions } = ids.length ? await service.from('push_subscriptions').select('*').in('profile_id', ids).eq('enabled', true) : { data: [] }
     webpush.setVapidDetails(subject, vapidPublic, vapidPrivate)
     let sent = 0

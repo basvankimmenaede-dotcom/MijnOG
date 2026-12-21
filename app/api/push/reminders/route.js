@@ -1,4 +1,5 @@
 import webpush from 'web-push'
+import {specialistAssigned} from '../../../../lib/og-rights.mjs'
 import { createClient } from '@supabase/supabase-js'
 import { filterRecipientsByPreference } from '../../../../lib/notification-preferences'
 
@@ -21,16 +22,21 @@ export async function GET(request) {
     const now = Date.now()
     const from = new Date(now + 23 * 60 * 60 * 1000).toISOString()
     const to = new Date(now + 25 * 60 * 60 * 1000).toISOString()
-    const { data: events, error: eventError } = await service.from('events').select('id,title,start_at').gte('start_at', from).lte('start_at', to)
+    const { data: events, error: eventError } = await service.from('events').select('id,title,start_at,type,team_id').neq('status','cancelled').gte('start_at', from).lte('start_at', to)
     if (eventError) throw eventError
     if (!events?.length) return Response.json({ ok: true, checked: 0, sent: 0 })
 
     const eventIds = events.map(e => e.id)
     const { data: maybeRows, error: attendanceError } = await service.from('attendance').select('event_id,profile_id').in('event_id', eventIds).eq('status', 'maybe')
     if (attendanceError) throw attendanceError
-    if (!maybeRows?.length) return Response.json({ ok: true, checked: events.length, sent: 0 })
+    const {data:links,error:linkError}=await service.from('event_teams').select('event_id,team_id').in('event_id',eventIds);if(linkError)throw linkError
+    const allTeamIds=[...new Set([...events.map(e=>e.team_id),...(links||[]).map(r=>r.team_id)])]
+    const {data:specialists,error:specError}=await service.from('team_members').select('profile_id,team_id,specialist_weekdays,specialist_from,specialist_until,specialist_event_ids').eq('specialist_only',true).in('team_id',allTeamIds);if(specError)throw specError
+    const {data:rsvps,error:rsvpError}=await service.from('attendance').select('event_id,profile_id,status').in('event_id',eventIds);if(rsvpError)throw rsvpError
+    const responded=new Set((rsvps||[]).map(r=>String(r.event_id)+'|'+r.profile_id));const pending=[...(maybeRows||[])];for(const event of events){const ids=new Set([event.team_id,...(links||[]).filter(l=>l.event_id===event.id).map(l=>l.team_id)]);for(const member of specialists||[]){const key=String(event.id)+'|'+member.profile_id;if(ids.has(member.team_id)&&specialistAssigned(member,{...event,start:event.start_at})&&!responded.has(key)){pending.push({event_id:event.id,profile_id:member.profile_id,specialist:true});responded.add(key)}}}
+    if (!pending.length) return Response.json({ ok: true, checked: events.length, sent: 0 })
 
-    const profiles = await filterRecipientsByPreference(service,maybeRows.map(r => r.profile_id),'maybe_reminders')
+    const profiles = await filterRecipientsByPreference(service,pending.map(r => r.profile_id),'maybe_reminders')
     const { data: subscriptions, error: subError } = await service.from('push_subscriptions').select('*').in('profile_id', profiles).eq('enabled', true)
     if (subError) throw subError
     const subsByProfile = new Map()
@@ -41,16 +47,16 @@ export async function GET(request) {
 
     const eventMap = new Map(events.map(e => [String(e.id), e]))
     let sent = 0
-    for (const row of maybeRows) {
+    for (const row of pending) {
       const event = eventMap.get(String(row.event_id))
       if (!event) continue
-      const type = 'maybe_24h'
+      const type = row.specialist?'specialist_24h':'maybe_24h'
       const { data: existing } = await service.from('push_notification_log').select('id').eq('profile_id', row.profile_id).eq('event_id', row.event_id).eq('notification_type', type).maybeSingle()
       if (existing) continue
       let delivered = 0
       for (const sub of subsByProfile.get(row.profile_id) || []) {
         try {
-          await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({ title: 'Ben je erbij?', body: `Je staat nog op Misschien voor ${event.title || 'de training'} van morgen. Geef Aanwezig of Afwezig door.`, url: '/?tab=Agenda', tag: `maybe-${row.event_id}` }))
+          await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({ title: row.specialist?'Jouw specialisttraining':'Ben je erbij?', body: row.specialist?`Je bent ingepland voor ${event.title || 'de training'} van morgen. Geef je aanwezigheid door.`:`Je staat nog op Misschien voor ${event.title || 'de training'} van morgen. Geef Aanwezig of Afwezig door.`, url: '/?tab=Agenda', tag: `maybe-${row.event_id}` }))
           delivered++
           sent++
         } catch (pushError) {
@@ -67,7 +73,7 @@ export async function GET(request) {
       }
       if (delivered) await service.from('push_notification_log').insert({ profile_id: row.profile_id, event_id: row.event_id, notification_type: type })
     }
-    return Response.json({ ok: true, checked: events.length, candidates: maybeRows.length, sent })
+    return Response.json({ ok: true, checked: events.length, candidates: pending.length, sent })
   } catch (error) {
     return Response.json({ error: error?.message || 'Herinneringen verwerken mislukt.' }, { status: 500 })
   }

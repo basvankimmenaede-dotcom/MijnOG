@@ -69,7 +69,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
       supabase.from('seasons').select('*').order('starts_on', { ascending: false }),
       supabase.from('teams').select('id,name,sport,is_active,season_id,foys_match_text,seasons(name,is_active)').order('name'),
       supabase.from('profiles').select('id,first_name,last_name,username,jersey_number,role,avatar_url,primary_position,secondary_positions,throws_hand,bats_side,is_placeholder').order('first_name'),
-      supabase.from('team_members').select('id,team_id,profile_id,member_role,team_function,og_permissions,specialist_weekdays,specialist_from,specialist_until,specialist_event_ids'),
+      supabase.from('team_members').select('id,team_id,profile_id,member_role,team_function,og_permissions,specialist_only,specialist_weekdays,specialist_from,specialist_until,specialist_event_ids'),
       supabase.from('club_locations').select('*').order('name'),
       supabase.from('push_subscriptions').select('profile_id,enabled').eq('enabled', true),
       supabase.from('member_task_invitations').select('*,teams(id,name)').order('created_at',{ascending:false})
@@ -330,7 +330,7 @@ export function AdminPanel({ session, onMessage, onChanged }) {
 
   async function changeMemberRole(membershipId, role) {
     setBusy(true); onMessage('')
-    const patch = { member_role: role }
+    const patch = { member_role: role, og_permissions:null, specialist_only:false, specialist_weekdays:[], specialist_from:null, specialist_until:null, specialist_event_ids:[] }
     if (role === 'player') patch.team_function = null
     if (role === 'coach') patch.team_function = 'head_coach'
     if (role === 'staff') patch.team_function = 'team_manager'

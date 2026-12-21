@@ -10,7 +10,7 @@ import { eventTypeLabel, sortOgTeams } from '../lib/events'
 import { capitalize, combineDateTime, formatClock, formatLongDate, formatShortDate, formatTimeRange, normalizeMatchText, toDateInput, toTimeInput } from '../lib/format'
 import { initials, personMatchesSearch, personName, playerSportLine, staffRoleLabel } from '../lib/people'
 import { supabase } from '../lib/supabase'
-import { hasTeamRight } from '../lib/og-rights.mjs'
+import { hasTeamRight, hasEventRight } from '../lib/og-rights.mjs'
 import { Icon, PersonSearch, SettingsModal } from './ui'
 
 export function TrainingEditor({ profile, teams, competitions = [], profiles, memberships, event, defaultTeamId, onCompetitionsChanged, onClose, onSaved }) {
@@ -41,7 +41,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
   const [audienceChoice,setAudienceChoice]=useState(event?.audienceMode==='selected'?'manual':'all')
   const [form, setForm] = useState(() => event ? {
     type:event.type||'training', title:event.title||eventTypeLabel(event), date:toDateInput(event.start), start:toTimeInput(event.start), end:toTimeInput(event.end), meet:toTimeInput(event.meetAt), location_name:event.location||'', location_address:event.locationAddress||'', description:event.description||''
-  } : { type:'training', title:'Training', date:'', start:'', end:'', meet:'', location_name:'', location_address:'', description:'' })
+  } : { type:profile?.role!=='admin'&&!teams.some(t=>hasTeamRight(t,'training'))?'game':'training', title:profile?.role!=='admin'&&!teams.some(t=>hasTeamRight(t,'training'))?'Wedstrijd':'Training', date:'', start:'', end:'', meet:'', location_name:'', location_address:'', description:'' })
   const activityLabel = form.type === 'game' ? 'Wedstrijd' : 'Training'
   const formSnapshot=stableSnapshot({form,selectedTeamIds,selectedGuests,audienceMode,competitionId,repeat,repeatEvery,repeatUntil,newCompetition})
   const originalSnapshot=useRef(formSnapshot)
@@ -52,12 +52,12 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     supabase.from('seasons').select('id,name,is_active').then(({data,error})=>{if(!error)setClubSeasons(data||[])})
     supabase.from('competitions').select('*').order('season_year',{ascending:false}).order('name').then(({data,error})=>{setCompetitionLoading(false);if(error)setCompetitionError(error.message);else setCompetitionChoices(data||[])})
     supabase.from('club_locations').select('id,name,address').eq('is_active',true).order('name').then(({data})=>setLocations(data||[]))
-    supabase.from('club_staff').select('id,profile_id,staff_role,label,profiles(id,first_name,last_name,avatar_url)').eq('is_active',true).then(({data}) => setClubStaff(data??[]))
-    if(event?.id) supabase.from('event_staff_assignments').select('*').eq('event_id',event.id).then(({data})=>{const rows=data??[];setStaffAssignments(rows);setSelectedStaff(rows.map(row=>({club_staff_id:row.club_staff_id,task_role:row.task_role})))} )
+
   }, [])
 
+  const specialistContentOnly=Boolean(event?.type==='training'&&profile?.role!=='admin'&&teams.some(t=>t.specialist_only&&hasEventRight(t,event,'training')&&!hasTeamRight(t,'training')))
   const originalTeamIds=new Set((event?.teamIds?.length?event.teamIds:event?.teamId?[event.teamId]:[]).map(String))
-  const selectableTeams = sortOgTeams(directoryTeams.filter(team=>(originalTeamIds.has(String(team.id))||(team.is_active!==false&&team.seasons?.is_active!==false))&&(profile?.role==='admin'||teams.some(own=>Number(own.id)===Number(team.id)&&hasTeamRight(own,form.type)))))
+  const selectableTeams = sortOgTeams(directoryTeams.filter(team=>(originalTeamIds.has(String(team.id))||(team.is_active!==false&&team.seasons?.is_active!==false))&&(profile?.role==='admin'||teams.some(own=>Number(own.id)===Number(team.id)&&(hasTeamRight(own,form.type)||specialistContentOnly&&originalTeamIds.has(String(own.id))&&hasEventRight(own,event,'training'))))))
 
   const selectedTeamMemberIds = new Set(memberships.filter(m => selectedTeamIds.includes(String(m.team_id))&&m.member_role==='player').map(m => m.profile_id))
   const teamPlayers = profiles.filter(person => selectedTeamMemberIds.has(person.id))
@@ -151,6 +151,9 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
 
   async function save() {
     if(busy)return
+    if(specialistContentOnly){
+      setBusy(true);setError('');const {data,error}=await supabase.from('events').update({title:form.title.trim()||'Training',description:form.description.trim()||null,location_name:form.location_name.trim()||null,location_address:form.location_address.trim()||null,updated_at:new Date().toISOString()}).eq('id',event.id).select('id').single();setBusy(false);if(error||!data)setError(error?.message||'Geen rechten voor deze training.');else await onSaved();return
+    }
     if (!selectedTeamIds.length || !form.date || !form.start) return setError('Kies minimaal één team, een datum en starttijd.')
     if(selectedTeamIds.some(id=>!selectableTeams.some(team=>String(team.id)===id)))return setError('Kies een geldig team.')
     if(form.end&&form.end<form.start)return setError('De eindtijd ligt voor de starttijd.')
@@ -159,11 +162,23 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     if (form.type==='game' && !year) return setError('Het seizoen van het gekozen team is niet bekend. Controleer het team in Clubbeheer.')
     if (form.type==='game' && (!competitionId||competitionLoading||!availableCompetitions.some(c=>String(c.id)===competitionId))) return setError('Kies een competitie of toernooi voor deze wedstrijd.')
     if (form.type==='game') { const comp=competitionChoices.find(c=>String(c.id)===String(competitionId)); const y=year; if(comp&&Number(comp.season_year)!==y) return setError('De gekozen competitie hoort bij een ander seizoen. Kies de juiste competitie.'); if(comp?.team_id&&!selectedTeamIds.includes(String(comp.team_id))) return setError('De gekozen competitie hoort bij een ander team.') }
+    if(form.type==='training'&&repeat&&(!repeatUntil||repeatUntil<=form.date))return setError('Kies een einddatum na de eerste training.')
     if (form.type==='training' && audienceMode==='selected' && !selectedGuests.length) return setError('Selecteer minimaal één deelnemer voor deze training.')
     if(form.type==='game'&&dateMismatch&&!window.confirm('Let op: de wedstrijddatum '+form.date+' valt in kalenderjaar '+dateYear(form.date)+', maar het team speelt in seizoen '+year+'. Wil je deze datum bewust gebruiken?'))return
     setBusy(true); setError('')
     const payload = { team_id:Number(selectedTeamIds[0]), type:form.type, competition_id:form.type==='game'?Number(competitionId):null, status:form.type==='game'?(event?.status||'scheduled'):'scheduled', audience_mode:form.type==='training'?audienceMode:'all', title:form.title.trim()||activityLabel, description:form.description.trim()||null, start_at:combineDateTime(form.date,form.start), end_at:form.end?combineDateTime(form.date,form.end):null, meet_at:form.meet?combineDateTime(form.date,form.meet):null, location_name:form.location_name.trim()||null, location_address:form.location_address.trim()||null, updated_at:new Date().toISOString() }
     try {
+      if(!event?.id&&form.type==='training'&&repeat&&repeatUntil){
+        const interval=Math.max(1,Number(repeatEvery||1)),base=new Date(form.date+'T12:00:00'),until=new Date(repeatUntil+'T23:59:59'),rows=[]
+        for(let d=new Date(base);d<=until&&rows.length<53;d.setDate(d.getDate()+interval*7)){
+          const date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+          rows.push({...payload,start_at:combineDateTime(date,form.start),end_at:form.end?combineDateTime(date,form.end):null,meet_at:form.meet?combineDateTime(date,form.meet):null})
+        }
+        if(rows.length<2)throw Error('Kies een einddatum met minimaal twee trainingen.')
+        const {error}=await supabase.rpc('og_create_training_series',{p_rows:rows,p_team_ids:selectedTeamIds.map(Number),p_guests:selectedGuests})
+        if(error)throw error
+        await onSaved();setBusy(false);return
+      }
       let eventId = event?.id
       if (eventId && event?.seriesId && scope!=='one') {
         if (stableSnapshot([...selectedTeamIds].sort())!==stableSnapshot((event.teamIds||[event.teamId]).map(String).sort()) || stableSnapshot([...selectedGuests].sort())!==stableSnapshot([...(event.guestProfileIds||[])].sort()) || audienceMode!==event.audienceMode) throw Error('Wijzig deelnemers of teams per afzonderlijke training.')
@@ -172,10 +187,9 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
         if(error)throw error
       } else if (eventId) {
         if (form.type==='game' && form.meet!==toTimeInput(event.meetAt)) payload.meet_override=true
-        const { error } = await supabase.from('events').update(payload).eq('id',eventId)
-        if (error) throw error
+        const { data,error } = await supabase.from('events').update(payload).eq('id',eventId).select('id').single()
+        if (error||!data) throw error||Error('Geen rechten voor deze activiteit.')
         await syncRelations(eventId)
-        await syncStaff(eventId)
       } else {
         if (form.type==='training'&&repeat&&repeatUntil) payload.training_series_id=crypto.randomUUID()
         if(form.type==='game'&&form.meet)payload.meet_override=true
@@ -188,7 +202,6 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
           const { error: guestError } = await supabase.from('event_participants').insert(selectedGuests.map(profile_id => ({ event_id:eventId, profile_id, added_by:profile.id })))
           if (guestError) throw guestError
         }
-        await syncStaff(eventId)
         if (form.type === 'training' && repeat && repeatUntil) {
           const interval = Math.max(1, Number(repeatEvery || 1))
           const base = new Date(`${form.date}T12:00:00`)
@@ -219,12 +232,13 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
     if (error) setError(error.message); else onSaved()
   }
   function teamRow(team){const checked=selectedTeamIds.includes(String(team.id));const count=memberships.filter(m=>String(m.team_id)===String(team.id)&&m.member_role==='player').length;return <label className={'activity-choice'+(checked?' selected':'')} key={team.id}><input type="checkbox" checked={checked} onChange={()=>toggleTeam(team.id)}/><span>{team.name}<small>{capitalize(team.sport)} · {count} spelers</small></span></label>}
+  if(specialistContentOnly)return <div className="sheet-backdrop"><section className="admin-sheet training-sheet" role="dialog" aria-modal="true"><DialogFocus onClose={requestClose}/><header className="sheet-header"><h2>Training aanpassen</h2><button className="sheet-icon-button" onClick={requestClose}><Icon name="close"/></button></header><div className="sheet-body form-stack"><p>Jouw toegewezen training · {formatShortDate(event.start)}</p><label>Titel<input value={form.title} onChange={e=>updateForm('title',e.target.value)}/></label><label>Omschrijving<textarea value={form.description} onChange={e=>updateForm('description',e.target.value)}/></label><label>Locatie<input value={form.location_name} onChange={e=>updateForm('location_name',e.target.value)}/></label><label>Adres<input value={form.location_address} onChange={e=>updateForm('location_address',e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy} onClick={save}>Opslaan</button></div></section></div>
   return <div className="sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)requestClose()}}>
     <section className="admin-sheet training-sheet activity-editor" role="dialog" aria-modal="true" aria-label={event?activityLabel+' aanpassen':'Activiteit toevoegen'}><DialogFocus onClose={requestClose}/>
       <div className="sheet-handle"/>
       <header className="sheet-header"><span className="sheet-icon-spacer"/><div className="sheet-title-center"><p className="eyebrow orange">{event?'ACTIVITEIT BEHEREN':'NIEUWE ACTIVITEIT'}</p><h2>{event?activityLabel+' aanpassen':'Activiteit toevoegen'}</h2></div><button type="button" className="sheet-icon-button" disabled={busy} onClick={requestClose} aria-label="Sluiten"><Icon name="close"/></button></header>
       <div className="sheet-body"><div className="form-stack training-form activity-form">
-        {!event&&<div className="activity-type-tabs" aria-label="Soort activiteit">{[['training','Training'],['game','Wedstrijd']].map(([value,label])=><button type="button" key={value} aria-pressed={form.type===value} className={form.type===value?'active':''} onClick={()=>changeType(value)}>{label}</button>)}</div>}
+        {!event&&<div className="activity-type-tabs" aria-label="Soort activiteit">{[['training','Training'],['game','Wedstrijd']].filter(([key])=>profile?.role==='admin'||teams.some(t=>hasTeamRight(t,key))).map(([value,label])=><button type="button" key={value} aria-pressed={form.type===value} className={form.type===value?'active':''} onClick={()=>changeType(value)}>{label}</button>)}</div>}
         {event?.seriesId&&<section className="activity-block"><label>Wijzigingen toepassen op<select value={scope} onChange={e=>setScope(e.target.value)}><option value="one">Alleen deze training</option><option value="future">Deze en volgende trainingen</option><option value="all">Alle trainingen in de reeks</option></select></label></section>}
         <section className="activity-block"><h3>{activityLabel}gegevens</h3>
           <label>Titel<input value={form.title} onChange={e=>updateForm('title',e.target.value)}/></label>

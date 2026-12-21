@@ -15,6 +15,8 @@ import { AttendanceButtons, EventAudience, TrainingDetailModal } from './attenda
 import { FinalizeAttendanceModal } from './coach-modals'
 import { GameHighlightModal, GameStatsEntryModal } from './game-stats'
 import { LineupMakerModal } from './lineup'
+import { GameMeetEditor } from './team-operations'
+import { hasTeamRight,hasEventRight,canManageEvent } from '../lib/og-rights.mjs'
 import { TrainingEditor } from './training'
 import { LocationTravelCard, TransportModal } from './transport'
 import { EmptyState, Icon, ScreenHeader } from './ui'
@@ -24,6 +26,7 @@ export function Agenda({ events, connection, competitions = [], gameHighlights =
   const [storedTeam,setTeamFilter]=useSessionPreference(profile?.id,'agenda-team','all')
   const typeFilter=validPreference(storedType,['all','games','training'],'all')
   const teamFilter=validPreference(storedTeam,['all',...teams.map(t=>t.id)],'all')
+  const [individualMeet,setIndividualMeet]=useState(null)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState(null)
   const [detailEvent, setDetailEvent] = useState(null)
@@ -65,11 +68,11 @@ export function Agenda({ events, connection, competitions = [], gameHighlights =
     const matched=eventTeamMatches(event,teams).map(Number)
     const eligible=profile?.role==='admin'
       ? teams.filter(team=>matched.includes(Number(team.id)))
-      : teams.filter(team=>team.member_role==='coach'&&matched.includes(Number(team.id)))
+      : teams.filter(team=>hasEventRight(team,event,'attendance')&&matched.includes(Number(team.id)))
     return eligible.length===1 ? eligible[0] : null
   }
-  function canManageAttendance(event) { return !!managedTeamForEvent(event) }
-  function canEditEvent(event) { return event.source==='supabase' && canManageAttendance(event) }
+  function canManageAttendance(event) { return !!managedTeamForEvent(event)&&canManageEvent(teams,event,'attendance',profile?.role==='admin') }
+  function canEditEvent(event) { return event.source==='supabase' && canManageEvent(teams,event,event.type,profile?.role==='admin') }
   function attendancePlayersForEvent(event, team) {
     if(!team)return []
     const teamId=Number(team.id)
@@ -92,9 +95,10 @@ export function Agenda({ events, connection, competitions = [], gameHighlights =
 
     {state.error && events.length===0 ? <EmptyState icon="calendar" title="Agenda kon niet worden geladen" text={state.error} action={connection ? 'Opnieuw proberen' : undefined} onAction={connection ? onRefresh : undefined} /> : state.loading && events.length===0 ? <EmptyState icon="calendar" title="Activiteiten laden…" text="We halen je programma op." /> : filtered.length===0 ? <EmptyState icon="calendar" title="Geen activiteiten gevonden" text={teamFilter !== 'all' ? 'Geen activiteiten gevonden voor dit team. Controleer eventueel de FOYS-herkenning bij Clubbeheer → Teams.' : timeView==='played' ? 'Er zijn binnen dit filter geen gespeelde activiteiten.' : 'Er zijn binnen dit filter geen komende activiteiten.'} /> : <div className="agenda-card-list">{Object.entries(grouped).map(([month, monthEvents]) => <section key={month} className="agenda-month"><h2>{month}</h2><div className="agenda-month-cards">{monthEvents.map(event => <AgendaEventCard key={event.uid || `${event.type}-${event.id}`} event={event} current={event.type==='game'?ownGameAttendanceForEvent(event,ownGameAttendance):ownAttendance[String(event.id)]} onAttendance={onAttendance} busy={attendanceBusy} showCoachSummary={canManageAttendance(event)} onDetails={() => setDetailEvent(event)} attendance={event.type==='game'?gameAttendance.filter(row=>eventKeyCandidates(event).includes(row.event_key)):attendance.filter(row=>String(row.event_id)===String(event.id))} transportEvent={findTransportEvent(event, transportEvents)} transportResponses={transportResponses} highlight={gameHighlights.find(h=>h.game_key===eventTransportKey(event))} hasStats={gameStats.some(s=>s.game_key===eventTransportKey(event))} played={timeView==='played'} />)}</div></section>)}</div>}
 
+    {individualMeet&&<GameMeetEditor event={individualMeet} onClose={()=>setIndividualMeet(null)} onChanged={onRefresh}/>}
     {editorOpen && <TrainingEditor onCompetitionsChanged={onRefreshCompetitions||onRefresh} profile={profile} teams={teams} competitions={competitions} profiles={visibleProfiles} memberships={memberships} event={editingEvent} onClose={() => { setEditorOpen(false); setEditingEvent(null) }} onSaved={async () => { setEditorOpen(false); setEditingEvent(null); await onRefresh() }} />}
-    {detailEvent?.type === 'training' && <TrainingDetailModal event={detailEvent} current={ownAttendance[String(detailEvent.id)]} onAttendance={onAttendance} busy={attendanceBusy} canManage={canManageAttendance(detailEvent)} onEdit={() => { setDetailEvent(null); setEditingEvent(detailEvent); setEditorOpen(true) }} onManageAttendance={canManageAttendance(detailEvent)?()=>setFinalizeSession({event:detailEvent,team:managedTeamForEvent(detailEvent)}):null} onClose={() => setDetailEvent(null)} attendance={attendance.filter(row => String(row.event_id)===String(detailEvent.id))} profiles={visibleProfiles} memberships={memberships} />}
-    {detailEvent && detailEvent.type !== 'training' && <ActivityDetailModal event={detailEvent} competitions={competitions} profile={profile} teams={teams} profiles={visibleProfiles} memberships={memberships} current={ownGameAttendanceForEvent(detailEvent,ownGameAttendance)} onAttendance={onAttendance} attendanceBusy={attendanceBusy} gameAttendance={gameAttendance} playerRequests={playerRequests} playerCandidates={playerCandidates} clubLocations={clubLocations} transportEvent={findTransportEvent(detailEvent, transportEvents)} transportResponses={transportResponses} highlight={gameHighlights.find(h=>h.game_key===eventTransportKey(detailEvent))} gameStats={gameStats.filter(s=>s.game_key===eventTransportKey(detailEvent))} onChanged={onRefresh} onEdit={canEditEvent(detailEvent)?()=>{setDetailEvent(null);setEditingEvent(detailEvent);setEditorOpen(true)}:null} onManageAttendance={canManageAttendance(detailEvent)?()=>setFinalizeSession({event:detailEvent,team:managedTeamForEvent(detailEvent)}):null} onClose={() => setDetailEvent(null)} />}
+    {detailEvent?.type === 'training' && <TrainingDetailModal event={detailEvent} current={ownAttendance[String(detailEvent.id)]} onAttendance={onAttendance} busy={attendanceBusy} canManage={canManageAttendance(detailEvent)||canEditEvent(detailEvent)} onEdit={canEditEvent(detailEvent)?() => { setDetailEvent(null); setEditingEvent(detailEvent); setEditorOpen(true) }:null} onManageAttendance={canManageAttendance(detailEvent)?()=>setFinalizeSession({event:detailEvent,team:managedTeamForEvent(detailEvent)}):null} onClose={() => setDetailEvent(null)} attendance={attendance.filter(row => String(row.event_id)===String(detailEvent.id))} profiles={visibleProfiles} memberships={memberships} />}
+    {detailEvent && detailEvent.type !== 'training' && <ActivityDetailModal event={detailEvent} competitions={competitions} profile={profile} teams={teams} profiles={visibleProfiles} memberships={memberships} current={ownGameAttendanceForEvent(detailEvent,ownGameAttendance)} onAttendance={onAttendance} attendanceBusy={attendanceBusy} gameAttendance={gameAttendance} playerRequests={playerRequests} playerCandidates={playerCandidates} clubLocations={clubLocations} transportEvent={findTransportEvent(detailEvent, transportEvents)} transportResponses={transportResponses} highlight={gameHighlights.find(h=>h.game_key===eventTransportKey(detailEvent))} gameStats={gameStats.filter(s=>s.game_key===eventTransportKey(detailEvent))} onChanged={onRefresh} onEdit={canEditEvent(detailEvent)?()=>{setDetailEvent(null);setEditingEvent(detailEvent);setEditorOpen(true)}:null} onMeet={canManageEvent(teams,detailEvent,'meet',profile?.role==='admin')?()=>{setIndividualMeet(detailEvent);setDetailEvent(null)}:null} onManageAttendance={canManageAttendance(detailEvent)?()=>setFinalizeSession({event:detailEvent,team:managedTeamForEvent(detailEvent)}):null} onClose={() => setDetailEvent(null)} />}
     {finalizeSession&&<FinalizeAttendanceModal event={finalizeSession.event} team={finalizeSession.team} players={attendancePlayersForEvent(finalizeSession.event,finalizeSession.team)} attendance={attendance} gameAttendance={gameAttendance} onClose={()=>setFinalizeSession(null)} onSaved={onRefreshAttendance||onRefresh} onMessage={()=>{}} />}
   </section>
 }
@@ -111,7 +115,7 @@ export function AgendaEventCard({ event, current, onAttendance, busy, showCoachS
     </ActivityRow>
 }
 
-export function ActivityDetailModal({ event, competitions = [], profile, teams, profiles, memberships, current, onAttendance, attendanceBusy = false, gameAttendance = [], playerRequests = [], playerCandidates = [], clubLocations, transportEvent, transportResponses, highlight, gameStats = [], onChanged, onEdit, onManageAttendance, onClose }) {
+export function ActivityDetailModal({ event, competitions = [], profile, teams, profiles, memberships, current, onAttendance, attendanceBusy = false, gameAttendance = [], playerRequests = [], playerCandidates = [], clubLocations, transportEvent, transportResponses, highlight, gameStats = [], onChanged, onEdit, onMeet, onManageAttendance, onClose }) {
   const [transportOpen, setTransportOpen] = useState(false)
   const [highlightOpen,setHighlightOpen]=useState(false)
   const [statsOpen,setStatsOpen]=useState(false)
@@ -119,8 +123,8 @@ export function ActivityDetailModal({ event, competitions = [], profile, teams, 
   const [lineupTeamChoice,setLineupTeamChoice]=useState(null)
   const isPast=new Date(event.end||event.start).getTime()<Date.now()
   const matchedIds=eventTeamMatches(event,teams)
-  const managedTeam=teams.find(t=>matchedIds.includes(Number(t.id)) && (t.member_role==='coach'||profile?.role==='admin'))
-  const coachTeams=teams.filter(t=>t.member_role==='coach')
+  const managedTeam=teams.find(t=>matchedIds.includes(Number(t.id)) && (hasTeamRight(t,'stats')||profile?.role==='admin'))
+  const coachTeams=teams.filter(t=>hasTeamRight(t,'lineup')||profile?.role==='admin')
   const matchedCoachTeams=event.type==='game' ? coachTeams.filter(t=>matchedIds.includes(Number(t.id))) : []
   // Nooit gokken welk team bij een wedstrijd hoort. Handmatige wedstrijden gebruiken hun vaste team_id;
   // FOYS-wedstrijden moeten via de ingestelde teamnaam/alias exact matchen.
@@ -134,6 +138,7 @@ export function ActivityDetailModal({ event, competitions = [], profile, teams, 
     <EventAttendanceRoster event={event} revision={rosterRevision(gameAttendance.filter(row=>eventKeyCandidates(event).includes(row.event_key)))} busy={attendanceBusy} onManage={onManageAttendance}/>
     {isPast&&event.type==='game'&&<section className="played-game-block"><p className="eyebrow orange">WEDSTRIJDARCHIEF</p>{highlight?<><div className="played-score">{highlight.score_text||'Gespeeld'}</div><h3>{highlight.title||'Highlight'}</h3><p>{highlight.body}</p></>:<p className="muted">Er is nog geen highlight geschreven.</p>}{ownStat&&<div className="own-game-stat"><strong>Jouw stats</strong><span>{ownStat.h||0} H · {ownStat.rbi||0} RBI · {ownStat.sb||0} SB</span></div>}{canPost&&<div className="og-roster-actions"><button type="button" className="og-small-action" onClick={()=>setHighlightOpen(true)}>{highlight?'Highlight aanpassen':'Highlight schrijven'}</button><button type="button" className="og-small-action" onClick={()=>setStatsOpen(true)}>Stats invoeren</button></div>}</section>}
     <ActivityExtraActions>
+      {onMeet&&<button type="button" className="og-extra-row" onClick={onMeet}><Icon name="clock"/><span><strong>Verzameltijd aanpassen</strong><small>Deze wedstrijd</small></span><Icon name="chevron"/></button>}
       {lineupTeams.length>0&&<button type="button" className="og-extra-row" onClick={()=>{if(lineupTeams.length===1){setLineupTeamChoice(lineupTeams[0]);setLineupOpen(true)}else setLineupTeamChoice('choose')}}><Icon name="people"/><span><strong>Line-up maken</strong><small>Opstelling & slagvolgorde</small></span><Icon name="chevron"/></button>}
       {!isPast&&<button type="button" className="og-extra-row" onClick={()=>setTransportOpen(true)}><Icon name="car"/><span><strong>Vervoer</strong><small>{transportEvent?transportStatusLabel(transportEvent,transportResponses):'Bekijk wie rijdt en wie mee moet'}</small></span><Icon name="chevron"/></button>}
       {event.location&&!isPast&&<LocationTravelCard location={null} fallbackDestination={event.locationAddress||event.location}/>}
