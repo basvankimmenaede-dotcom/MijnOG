@@ -1,6 +1,8 @@
 'use client'
 
-import {useMemo,useState} from 'react'
+import {useMemo,useState,useRef,useEffect} from 'react'
+import {createScoutingPdf,ScoutingPdfPreview} from './scouting-pdf'
+import {scoutingCardCss} from './scouting-card-style'
 import {buildPlayerIndex,identityFor,normalizePlayerName} from '../../lib/boxscore-player-identity.mjs'
 import {battingTotals} from '../../lib/boxscore-import.mjs'
 import {summarizeStealFrequency} from '../../lib/boxscore-steal-frequency.mjs'
@@ -192,26 +194,12 @@ function renderCard(item,games,data,phase){
   const header='<header><div><div class="eyebrow">OPPONENT SCOUTING</div><h1>'+esc(profile.name)+'</h1><p>'+esc('Laatst bekende team: '+team+(teamSeason?' ('+teamSeason.slice(2)+')':''))+' · '+esc(handText)+(positions.size?' · '+esc([...positions].join(' / ')):'')+'</p><p>'+esc(phase||'Alle fases')+' · '+esc(latest.slice(2))+(profile.ambiguous?' · bron-ID '+esc(profile.aliases.get(latest)):'')+'</p></div><aside><small>ACTUELE VORM</small><h2>'+esc(form)+'</h2><b>'+esc(formText)+'</b><p>'+recent.h+' H / '+recent.ab+' AB · '+recent.bb+' BB · '+recent.so+' SO</p></aside></header>'
   return '<article class="sheet">'+header+section('01','PRESTATIENIVEAU & ONTWIKKELING',byYear.map(y=>y.label+' '+weight('sb'+y.label,latest).toFixed(2)).join(' / '))+t(['Statistiek',...columns.map(c=>c.label)],rateTable,'performance')+'<p class="muted small">* PA ongewogen. Alleen de kolom Gewogen weegt seizoenen. '+(latestStats.pa?'Laatste seizoen: '+latestStats.pa+' PA.':'')+'</p>'+section('02','PITCHING & CONTACT','Laatste '+pitches.length+' pitches / '+bip.length+' ballen in spel')+'<div class="two maps"><div class="mapbox">'+pitchMaps(pitches)+'</div><div class="mapbox spraybox">'+spray(bip,latest)+'</div></div><div class="two mid"><div>'+section('03','SLAGGEDRAG','Laatste '+recentStats.pa+' PA')+t(['Statistiek','Waarde'],countRows,'compact')+'</div><div>'+section('04','SITUATIONAL HITTING','Laatste '+last150.length+' PA')+t(['Situatie','PA','AVG','OBP'],situRows.map(x=>[x.label==='Runner in scoring position'?'RISP':x.label,x.pa,avg(x.avg),avg(x.obp)]),'compact')+'</div></div>'+section('05','BASERUNNING','Alle geselecteerde seizoenen')+'<div class="kpis">'+[['Pogingen',totalAttempts],['SB',official.sb],['CS',official.cs],['Succes',pct(official.sb,totalAttempts)],['Stealfrequentie',pct(frequency.attempts,frequency.opportunities)]].map(([l,v])=>'<div><small>'+l+'</small><strong>'+v+'</strong></div>').join('')+'</div><div class="stealhead"><b>STEALTIMING / COUNT VOOR DE PITCH</b><small>'+recentAttempts.length+' geregistreerd · '+timed.length+' met pitchnummer</small></div>'+t(['Pitchnummer / count','Pogingen','SB / CS','Aandeel pogingen'],stealRows,'compact')+'<p class="muted small">Doelhonk: '+baseCounts.map(([k,v])=>({ '2nd':'2B','3rd':'3B',home:'Home'}[k])+': '+v).join(' · ')+' · '+outcomeCounts.map(([k,v])=>k+': '+v).join(' · ')+'</p><p class="muted small">Stealfrequentie per pitch: '+frequency.buckets.map(g=>g.label+': '+pct(g.attempts,g.opportunities)+' ('+g.attempts+'/'+g.opportunities+')').join(' · ')+' · Totaal '+frequency.attempts+'/'+frequency.opportunities+' · '+frequency.validGames+'/'+frequency.expectedGames+' wedstrijden herleid. Volgend honk vrij; incl. thuis.</p><div class="gameplan">'+section('06','GAMEPLAN VOOR DE WEDSTRIJD','')+plan.slice(0,4).map(([l,v])=>'<div><b>'+esc(l)+'</b><span>'+esc(v)+'</span></div>').join('')+'</div></article>'
 }
-const css='@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{margin:0;background:#e8e6e2;font:9pt Arial,Helvetica,sans-serif;color:#171717;-webkit-print-color-adjust:exact;print-color-adjust:exact} .toolbar{position:sticky;top:0;padding:12px;background:#1a1a1a;color:white;display:flex;align-items:center;justify-content:center;gap:12px;z-index:5}.toolbar button{background:#ff7620;color:#151515;font-weight:bold;border:0;border-radius:6px;padding:10px 20px;cursor:pointer}.sheet{width:194mm;min-height:278mm;background:#fff;margin:12px auto;padding:0;break-inside:avoid;break-after:page}.sheet:last-child{break-after:auto}header{background:#181818;color:white;border-radius:3mm;padding:3mm 4mm;display:grid;grid-template-columns:1.35fr 1fr;gap:4mm;align-items:center}header>div{border-left:1.1mm solid #ff7824;padding-left:3mm;min-width:0}.eyebrow{font-size:8pt;letter-spacing:1pt;color:#ff822e;font-weight:bold}h1{font-size:19pt;line-height:1.04;text-transform:uppercase;margin:1mm 0;overflow-wrap:anywhere}p{margin:0;line-height:1.3}header p{font-size:8pt;color:#e0e0e0}aside{background:#262626;border:1px solid #474747;border-radius:3mm;padding:2mm 3mm}aside small{color:#c8c8c8;font-weight:bold;font-size:7.7pt}aside h2{font-size:12pt;margin:.7mm 0}aside b{font-size:8pt;color:#ff9b59}aside p{margin-top:1mm}.section-title{display:flex;justify-content:space-between;align-items:baseline;gap:2mm;margin:2.4mm 0 1mm;white-space:nowrap}.section-title b{font-size:11pt;font-weight:800;letter-spacing:-.3pt}.section-title em{color:#d95a12;font-style:normal}.section-title small{font-size:7pt;color:#716b65;white-space:normal;text-align:right}table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.15;table-layout:auto}th{background:#eae7e2;text-align:right;text-transform:uppercase;color:#68635e;font-size:6.8pt;padding:1.1mm .9mm}td{padding:.75mm .9mm;border-bottom:.2mm solid #e1ddd8;text-align:right}th:first-child,td:first-child{text-align:left}tbody tr:nth-child(even){background:#f8f6f3}td:first-child{font-weight:600}.performance td:nth-last-child(2){color:#df5e0e;font-weight:700}.small{font-size:7pt}.muted{color:#716b65;margin-top:1mm}.two{display:grid;grid-template-columns:1.07fr 1fr;gap:2mm}.maps{align-items:stretch}.mapbox{border:.25mm solid #e0ddd7;border-radius:2.6mm;overflow:hidden;padding:2mm;min-width:0}.heatmaps{display:flex;gap:1.5mm;justify-content:space-around}.heatmap{min-width:0;width:33.33%;text-align:center}.heatmap b{font-size:8.2pt;display:block;white-space:nowrap}.heatmap svg{width:100%;height:auto;max-height:34mm;display:block;margin-top:1mm}.mapvalue{font-size:9.5px;font-weight:bold;text-anchor:middle;fill:#181818}.mapratio{font-size:7px;fill:#625b55;text-anchor:middle}.ratio-label{display:block;color:#716b65;font-size:6.5pt;line-height:1.15;white-space:nowrap;margin-top:.5mm}.spraybox{padding:0}.spray{padding:2mm;background:#101815;color:#fff}.spraytitle{font-weight:800;font-size:9pt;display:flex;align-items:center;justify-content:space-between;gap:1mm;border-left:1mm solid #ff7620;padding-left:1mm}.spraytitle small{font-size:6.5pt;font-weight:400}.fieldrow{display:flex;align-items:center;gap:2mm}.fieldrow svg{width:64%;height:auto;max-height:38mm}.legend{flex:1;display:grid;gap:1mm;font-size:6.4pt}.legend span{display:flex;gap:1mm;align-items:center}.legend i{width:2mm;height:2mm;display:inline-block;border:.15mm solid #fff;border-radius:50%;flex:none}.dir{text-align:center;font-size:7pt;font-weight:bold}.contact{padding:1.5mm 2mm}.contact>b{font-size:7.3pt}.contactstats{display:flex;gap:1mm;border-top:1mm solid #ff7620;margin-top:1mm;padding-top:1mm}.contactstats>div{flex:1;text-align:center;min-width:0}.contactstats strong{display:block;font-size:11pt}.contactstats span{font-size:6.6pt}.mid{margin-top:.5mm}.mid .section-title b{font-size:10pt}.mid .section-title small{font-size:6.5pt}.compact td{padding:.65mm .9mm}.compact th{padding:.8mm .9mm}.kpis{display:flex;gap:1.3mm;margin:1mm 0}.kpis div{flex:1;background:#f4f2ee;border:.2mm solid #e2ded9;border-radius:1.5mm;padding:1.4mm 1.8mm}.kpis small{display:block;color:#716b65;font-size:7.2pt}.kpis strong{display:block;font-size:14pt;margin-top:.7mm}.kpis div:last-child strong{color:#de6015}.stealhead{display:flex;justify-content:space-between;align-items:center;margin:1.5mm 0 .7mm;font-size:7.5pt;color:#d95a12}.stealhead small{color:#716b65;font-size:6.8pt}.gameplan{margin-top:2mm;background:#f5f2ee;border-top:.7mm solid #ff7620;border-radius:0 0 2mm 2mm;padding:1.5mm 2mm}.gameplan .section-title{margin:0 0 1mm}.gameplan>div:not(.section-title){display:grid;grid-template-columns:29mm 1fr;gap:1mm;font-size:8pt;line-height:1.27;margin:.4mm 0}.gameplan>div>b{color:#db5b0d;font-size:7.7pt}.gameplan .section-title b{color:#171717;font-size:10.7pt}@media print{body{background:white}.toolbar{display:none!important}.sheet{width:194mm;margin:0 auto;min-height:0;zoom:var(--print-scale,.9);break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}}'
-function writeDocument(win,title,cards){
-  win.document.open()
-  win.document.write('<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(title)+'</title><style>'+css+'</style></head><body><div class="toolbar"><span>'+cards.length+' scoutingkaarten · A4</span><button onclick="window.print()">Afdrukken / opslaan als PDF</button><button onclick="window.close()">Sluiten</button></div>'+cards.join('')+'</body></html>')
-  win.document.close()
-  // Fit each scouting card independently, leaving extra room for browser print margins.
-  const fitCards=()=>{
-    const targetHeight=268*96/25.4
-    for(const sheet of win.document.querySelectorAll('.sheet')){
-      const height=sheet.getBoundingClientRect().height
-      if(height>0)sheet.style.setProperty('--print-scale',Math.min(1,targetHeight/height).toFixed(4))
-    }
-  }
-  fitCards()
-  win.document.fonts?.ready.then(()=>{if(!win.closed)fitCards()})
-  win.document.querySelector('.toolbar button').onclick=()=>{fitCards();win.print()}
-}
 
 export default function ScoutingExport({seasons,allStates,api,busy}){
   const [phase,setPhase]=useState('Reguliere Competitie'),[query,setQuery]=useState(''),[selected,setSelected]=useState([]),[working,setWorking]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('')
+  const [preview,setPreview]=useState(null)
+  const activeJob=useRef(null)
+  useEffect(()=>()=>{activeJob.current?.abort()},[])
   const games=useMemo(()=>seasons.flatMap(y=>(allStates[y]?.imported||[]).map(g=>({...g,competition:y}))),[seasons,allStates])
   const {playerMap,aliasMap}=useMemo(()=>buildPlayerIndex(games),[games])
   const phases=[...new Set(games.map(g=>g.phase).filter(Boolean))].sort()
@@ -229,26 +217,32 @@ export default function ScoutingExport({seasons,allStates,api,busy}){
   }
   async function exportCards(){
     if(!picked.length||working)return
-    const win=window.open('','_blank')
-    if(!win){setError('Sta pop-ups toe om de scoutingkaarten te openen.');return}
-    win.document.write('<!doctype html><title>Scoutingkaarten laden</title><p style="font:16px Arial;padding:24px">Scoutingkaarten worden samengesteld…</p>');win.document.close()
+    const job=new AbortController();activeJob.current=job
+    setPreview(null)
     setWorking(true);setError('');setStatus('Gegevens verzamelen…')
     try{
       const cards=[]
       for(let i=0;i<picked.length;i++){
         const item=picked[i]
-        if(win.closed)throw Error('Exportvenster gesloten.')
+        job.signal.throwIfAborted()
         setStatus((i+1)+' / '+picked.length+' · '+item.profile.name)
         const aliases=[...item.profile.aliases].filter(([y])=>games.some(g=>g.competition===y&&(!activePhase||g.phase===activePhase)&&(g.players||[]).some(p=>String(p.id)===String(item.profile.aliases.get(y)))))
         const data=await Promise.all(aliases.map(async([season,id])=>({season,id,value:await api(null,null,season,id)})))
         if(data.some(d=>!Array.isArray(d.value?.plays)))throw Error('Onvolledige wedstrijddata voor '+item.profile.name)
         cards.push(renderCard(item,games,data,activePhase))
       }
-      if(win.closed)throw Error('Exportvenster gesloten.')
-      writeDocument(win,'Scoutingkaarten – '+cards.length+' speelsters',cards)
-      setStatus(cards.length+' scoutingkaarten gereed. Kies in het nieuwe venster Afdrukken / opslaan als PDF.')
-    }catch(e){if(!win.closed)win.close();setError(e.message||'Export mislukt.');setStatus('')}
-    finally{setWorking(false)}
+      job.signal.throwIfAborted()
+      const result=await createScoutingPdf(cards,scoutingCardCss,{
+        signal:job.signal,
+        onProgress:(done,total)=>setStatus('PDF maken: '+done+' / '+total+' scoutingkaarten')
+      })
+      job.signal.throwIfAborted()
+      setPreview(result)
+      setStatus(cards.length+' scoutingkaarten gereed.')
+    }catch(e){
+      if(job.signal.aborted){setStatus('Export geannuleerd.')}
+      else{setError(e.message||'Export mislukt.');setStatus('')}
+    }finally{if(activeJob.current===job){activeJob.current=null;setWorking(false)}}
   }
   return <div className="bs-panel" style={{marginBottom:16}}>
     <div className="bs-section-header"><div><p className="eyebrow orange">Opponent scouting</p><h2>Scoutingkaarten exporteren</h2><p>Selecteer speelsters uit alle teams voor één document met één A4 per speelster.</p></div><span className="type-chip">{picked.length} geselecteerd</span></div>
@@ -260,6 +254,7 @@ export default function ScoutingExport({seasons,allStates,api,busy}){
       <button type="button" className="secondary bs-button" disabled={working||!shown.length} onClick={()=>setSelected(old=>[...new Set([...old,...shown.map(x=>x.id)])])}>Selecteer zichtbare speelsters</button>
       <button type="button" className="secondary bs-button" disabled={working||!picked.length} onClick={()=>setSelected([])}>Wis selectie</button>
       <button type="button" className="primary bs-button" disabled={busy||working||!picked.length} onClick={exportCards}>{working?'Kaarten samenstellen…':'Export PDF ('+picked.length+')'}</button>
+      {working&&<button type="button" className="secondary bs-button" onClick={()=>activeJob.current?.abort()}>Annuleren</button>}
     </div>
     <p className="subtle-loading">Gegroepeerd op laatst bekende team uit de geïmporteerde wedstrijden. De selectie blijft behouden tijdens het zoeken; statistieken gebruiken alle beschikbare seizoenen en clubs binnen de gekozen fase.</p>
     {picked.length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:6,margin:'8px 0'}} aria-label="Geselecteerde speelsters">{picked.map(x=><button type="button" className="secondary bs-button" key={x.id} disabled={working} onClick={()=>toggle(x.id)} aria-label={'Verwijder '+x.profile.name+' uit selectie'} style={{fontSize:12,padding:'4px 8px',minHeight:0}}>{x.profile.name} ×</button>)}</div>}
@@ -267,6 +262,8 @@ export default function ScoutingExport({seasons,allStates,api,busy}){
     {[...grouped].map(([team,members])=><tbody key={team}><tr style={{background:'var(--og-soft, #f1eeea)'}}><th colSpan={5} scope="rowgroup" style={{textAlign:'left'}}><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}><strong>{team} · {members.filter(x=>selected.includes(x.id)).length}/{members.length}</strong><button className="secondary bs-button" type="button" disabled={working} onClick={()=>selectGroup(members)} style={{fontSize:12,padding:'4px 8px',minHeight:0}}>{members.every(x=>selected.includes(x.id))?'Deselecteer zichtbare teamleden':'Selecteer zichtbare teamleden'}</button></div></th></tr>
       {members.map(x=><tr key={x.id} onClick={()=>{if(!working)toggle(x.id)}} style={{cursor:working?'default':'pointer',background:selected.includes(x.id)?'#fff0e5':undefined}}><td><input type="checkbox" aria-label={'Selecteer '+x.profile.name+' ('+team+')'} checked={selected.includes(x.id)} disabled={working} onClick={e=>e.stopPropagation()} onChange={()=>toggle(x.id)}/></td><td>{x.profile.name}{x.profile.ambiguous?' · ID '+x.profile.aliases.get(x.profile.latestSeason):''}</td><td>{x.teamSeason?x.teamSeason.slice(2):'—'}</td><td>{x.pa}</td><td>{[...x.positions].join(' / ')||'—'}</td></tr>)}</tbody>)}
     </table></div>}
+    {preview?.open===false&&<button type="button" className="secondary bs-button" onClick={()=>setPreview({...preview,open:true})}>Bekijk PDF opnieuw</button>}
+    {preview&&preview.open!==false&&<ScoutingPdfPreview result={preview} onClose={()=>setPreview(old=>old?{...old,open:false}:null)}/>}
     {status&&<p role="status" className="subtle-loading">{status}</p>}{error&&<p role="alert" className="notice error">{error}</p>}
   </div>
 }
