@@ -1,15 +1,18 @@
 /* Shared primitives: feature modules use these controls rather than overriding generic input rules. */
 html,body{font-family:var(--font-ui);font-size:14px;line-height:1.5;color:var(--ink);background:var(--canvas)}
-h1,h2,h3{margin:0;font-family:var(--font-display);line-height:1.15;font-weight:700;letter-spacing:0}
-h1{font-size:28px}h2{font-size:20px}h3{font-size:16px}
+h1,h2,h3,h4{margin:0;line-height:1.25;font-weight:700;letter-spacing:0;overflow-wrap:anywhere}
+h1,h2{font-family:var(--font-display);line-height:1.15}
+h1{font-size:28px}h2{font-size:20px}
+h3,h4{font-family:var(--font-ui)}
+h3{font-size:16px}h4{font-size:14px}
 p{overflow-wrap:anywhere}
 button,input,textarea,select{font-family:var(--font-ui)}
 button{cursor:pointer}
 button:disabled{opacity:.55;cursor:not-allowed}
 button:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:2px solid var(--action);outline-offset:3px}
-label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:650;color:var(--graphite)}
+label{display:grid;gap:6px;min-width:0;font-size:12px;font-weight:650;color:var(--graphite);line-height:1.4;overflow-wrap:anywhere}
 :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),textarea,select){
-  width:100%;min-width:0;max-width:100%;min-height:var(--control-h);border:1px solid #d5d0ca;border-radius:var(--radius-control);padding:10px 12px;background:#fff;color:var(--ink);font:inherit;font-size:14px
+  width:100%;min-width:0;max-width:100%;min-height:var(--control-h);border:1px solid #d5d0ca;border-radius:var(--radius-control);padding:10px 12px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:500;line-height:1.4
 }
 textarea{min-height:88px;resize:vertical}
 input[type=checkbox],input[type=radio]{appearance:auto;-webkit-appearance:auto;accent-color:var(--action);width:18px;height:18px;min-width:18px;min-height:18px;padding:0;flex:0 0 18px;vertical-align:middle}
@@ -82,3 +85,12 @@ button.og-activity-title::after{content:"";position:absolute;inset:0;border-radi
 
 .og-activity-chevron .icon{width:18px;height:18px}
 .og-tabs>button:focus-visible{outline-offset:1px}
+
+/* Keep shared heading/actions aligned with long titles and narrow columns. */
+.section-title,.screen-header{flex-wrap:wrap}
+.section-title>h2,.screen-header>h1{min-width:0;flex:1 1 160px}
+.section-title>button,.screen-header>button{flex:0 0 auto;max-width:100%;text-align:right}
+.form-stack>*,.admin-form-grid>*,.form-two>*{min-width:0;max-width:100%}
+.form-stack>h3,.sheet-form>h3{font:700 16px/1.35 var(--font-ui);margin:0}
+.og-actions>*{min-width:0;max-width:100%}
+.og-activity-meta span{max-width:100%}

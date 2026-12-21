@@ -181,3 +181,19 @@
   .og-admin-layout .admin-menu-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 }
 @media(max-width:767px){.og-profile-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Cards, filters and list headings shrink with their workspace, not their longest name. */
+.og-coach-header>div,.og-coach-module-grid>*,.og-coach-planning>*,.og-home-grid>*,.og-lineup-draft>*,.og-admin-layout>.sheet-body{min-width:0}
+.og-team-member>strong,.og-team-member>small,.og-home-team-row>span,.og-admin-nav button,.og-admin-layout .admin-row small{overflow-wrap:anywhere}
+.og-team-member>strong{grid-column:2}
+.og-coach-header .og-actions{max-width:100%}
+.og-admin-layout .admin-row{gap:12px;flex-wrap:wrap}
+.og-admin-layout .admin-row>div:first-child{flex:1 1 160px}
+.stats-growth-page .stats-section-heading>div{min-width:0}
+.stats-growth-page .stats-section-heading h3{font:700 16px/1.35 var(--font-ui)}
+.player-profile-modal .player-profile-stats-grid>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){
+  .og-lineup-link{grid-template-columns:minmax(0,1fr)}
+  .og-lineup-metrics>div{min-width:0;overflow-wrap:anywhere}
+  .og-admin-layout .admin-form-grid{grid-template-columns:minmax(0,1fr)}
+}
