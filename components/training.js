@@ -243,7 +243,7 @@ export function TrainingEditor({ profile, teams, competitions = [], profiles, me
         <section className="activity-block"><h3>{activityLabel}gegevens</h3>
           <label>Titel<input value={form.title} onChange={e=>updateForm('title',e.target.value)}/></label>
           <label>Datum<input type="date" value={form.date} onChange={e=>updateForm('date',e.target.value)}/></label>
-          <div className="activity-time-grid">{[['meet','Verzamelen'],['start','Starttijd'],['end','Eindtijd']].map(([key,label])=><label key={key}>{label}<input type="time" value={form[key]} onChange={e=>updateForm(key,e.target.value)}/></label>)}</div>
+          <div className="activity-time-grid">{[['meet','Verzamelen'],['start','Starttijd'],['end','Eindtijd']].map(([key,label])=><label key={key}>{label}<input type="time" value={form[key]} disabled={key==='meet'&&form.type==='game'&&profile?.role!=='admin'&&!teams.some(t=>selectedTeamIds.includes(String(t.id))&&hasTeamRight(t,'meet'))} onChange={e=>updateForm(key,e.target.value)}/></label>)}</div>
         </section>
         <section className="activity-block"><div className="activity-block-head"><h3>Teams & deelnemers</h3><span>{invitedCount} spelers / deelnemers</span></div>
           <div className="activity-team-list">{selectableTeams.filter(t=>selectedTeamIds.includes(String(t.id))).map(teamRow)}</div>
